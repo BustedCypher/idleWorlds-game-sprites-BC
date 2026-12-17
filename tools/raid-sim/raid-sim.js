@@ -1,20 +1,22 @@
 // General guild-raid simulator. GAME = from the game's client bundle
-// (6266-*.js, 1144-*.js, fetched 2026-11-08). ASSUME = not in the client
+// (6266-*.js, 1144-*.js, fetched 2026-11-08; Skarth HP and both Hard rows 2026-12-16). ASSUME = not in the client
 // (the fight runs on the server); each is a parameter or a stated choice.
 'use strict';
 
 const BOSSES = {   // GAME (P{} in 6266-*.js); enrage default y=21e4 when unset
   ashmaw:      { hp: 21000, atk: 2750, aoe: 400, tick: 110, req: 60, enrage: 210000, spreads: false,
                  rot: ['single','aoe','buff','curse','single','aoe','poison'] },
-  ashmaw_hard: { hp: 85000, atk: 3100, aoe: 770, tick: 220, req: 90, enrage: 360000, spreads: false,
+  ashmaw_hard: { hp: 85000, atk: 3100, aoe: 740, tick: 210, req: 90, enrage: 360000, spreads: false,
                  rot: ['single','aoe','buff','curse','single','aoe','poison'] },
   thessaly:    { hp: 38500, atk: 3000, aoe: 400, aoeMaxHp: 0.3, tick: 210, req: 62, enrage: 330000, spreads: true,
+                 rot: ['single','aoe','buff','curse','single','aoe','poison'] },
+  thessaly_hard: { hp: 85000, atk: 3150, aoe: 700, aoeMaxHp: 0.3, tick: 280, req: 90, enrage: 360000, spreads: true,
                  rot: ['single','aoe','buff','curse','single','aoe','poison'] },
   morwenna:    { hp: 46000, atk: 3050, aoe: 610, tick: 225, req: 60, enrage: 330000, spreads: false,
                  rot: ['single','aoe','buff','curse','single','aoe','doom'] },
   grimjaw:     { hp: 50000, atk: 3100, aoe: 600, tick: 130, req: 64, enrage: 330000, spreads: true, markMs: 55000,
                  rot: ['single','mark','aoe','single','mark','poison','single','mark','aoe'] },
-  skarth:      { hp: 74000, atk: 3100, aoe: 650, tick: 195, req: 90, enrage: 360000, spreads: true, aoeTankHalf: true,
+  skarth:      { hp: 70000, atk: 3100, aoe: 650, tick: 195, req: 90, enrage: 360000, spreads: true, aoeTankHalf: true,
                  tombFrac: 0.018, tombMs: 20000, chargeFrac: 0.034, chargeMs: 12000, blastMult: 1.6, staggerMs: 10000, staggerBonus: 0.25,
                  rot: ['single','aoe','entomb','single','charge','aoe','poison'] },
 };

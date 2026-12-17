@@ -2,7 +2,7 @@
 
 A single-file calculator, skill planner and gear optimiser for idleworlds.com,
 plus the sprite atlases it loads at runtime. **`index.html` is the working
-file** — 4.1 MB, ~34,000 lines, no build step, no dependencies, no package
+file** — 7.2 MB, ~49,700 lines, no build step, no dependencies, no package
 manager. You edit the shipped artefact directly.
 
 This repo is a different project from `idleworlds-fantasy-skin` (the Chrome
@@ -47,8 +47,8 @@ get it.
 
 Open `index.html` in a browser. There is nothing to install and nothing to
 build. Verify JS still parses after an edit — this is the cheapest real gate,
-and it compiles every inline block without executing any of it (30 blocks, all
-passing as of 2026-10-22). Swap in `index2.html` to gate the staging copy:
+and it compiles every inline block without executing any of it (41 blocks, all
+passing as of 2026-12-17). Swap in `index2.html` to gate the staging copy:
 
 ```bash
 node -e "const fs=require('fs'),vm=require('vm');const src=fs.readFileSync('index.html','utf8');let m,i=0,bad=0;const re=/<script([^>]*)>([\s\S]*?)<\/script>/gi;while((m=re.exec(src))){if(/type\s*=\s*[\"'](?!text\/javascript)/i.test(m[1]))continue;const line=src.slice(0,m.index).split('\n').length;i++;try{new vm.Script(m[2]);}catch(e){bad++;console.log('FAIL block at line '+line+': '+e.message);}}console.log(i+' blocks checked, '+bad+' failed');"
@@ -65,7 +65,7 @@ contains it — the rest of the page keeps working, so a broken block looks like
 
 ## Self-checks — use them
 
-Thirty-five regression suites ship inside the file and are the safety net for
+Thirty-six regression suites ship inside the file and are the safety net for
 every change. Run them from **Settings → Developer → Run engine self-checks**,
 or from the console:
 
@@ -95,7 +95,28 @@ Suites: `iwAugust2026RegressionSelfCheck` (A) · `iwItemDataBridgeSelfCheck` (B)
 `iwWardedShieldSelfCheck` (T) · `iwLateOctoberItemsSelfCheck` (U) ·
 `iwRaidGuideSelfCheck` (V) · `iwLevelPaidGatheringSelfCheck` (W) ·
 `iwNovember2026ItemsSelfCheck` (X) · `iwGuildHallXpSelfCheck` (Y) · `iwServerGatherBoostSelfCheck` (Z) · `iwSmithedSocketsSelfCheck` (AA) · `iwProfileXpBonusesSelfCheck` (AB) ·
-`iwGemDropChanceSelfCheck` (AC) · `iwBeltPlannerSelfCheck` (AD).
+`iwGemDropChanceSelfCheck` (AC) · `iwBeltPlannerSelfCheck` (AD) · `iwDecember2026PatchSelfCheck` (AE).
+
+Suite AE covers the patches of 2026-11-12 to 2026-12-16 (v8.0; search
+`SUITE AE`). Recipe XP, levels and inputs were compared with the game
+client's whole recipe table (1,441 recipes); do that again after a long gap
+instead of reading patch notes alone, it found two misses the notes hid.
+Rules from that pass:
+- **% ATK replaced crit.** Items: `iwItemAtkPct(item)`, shown but not
+  scored by the Gear tab. Belt charms keep the old key `crit`.
+- The additive XP group has one extra helper, `iwExtraXpPct(group)`:
+  Supercharge (+25), Scholar's Camp (+10), and the belt parts of the imported
+  profile. `iwServerGatherBoostPct()` also holds the team
+  zone (+10), the worn belt's 2x Gather and the Bountiful Camp (+20). The
+  belt's 2x Gather and XP per task come from `beltShowcase`
+  (`iwBeltShowcaseStat`); `combatStats` and `flatPerTask` leave them out.
+- Spellcrafting catch-up is gone; do not bring it back for old profiles that
+  still carry `catchUp`.
+- Prospecting and Building Parts XP step every 4 levels at any level
+  (`constructionPartsTierForLevel`), though tiers unlock every 2 past T22.
+- Worn gear is 4 levels a tier to T20, then 71, 73, … (`gearTierLevel`);
+  that is not `TIER_LVL`, which is the skill level of a tier.
+- A recipe's second skill needs 4 levels less, 5 less from level 81.
 
 Suite AD covers the Belt Planner (Skill Tools; search `BELT PLANNER  (v7.9`),
 for the Artisan's Belt and the Warrior's Belt (game beta of 2026-11-15).
@@ -113,8 +134,10 @@ belts and the Safety Pin. Rules it depends on:
 - `/wiki/charms` section 12 prints larger numbers (+8.0% for one T23
   Legendary 2x Gather) than its own section 4 and both belt pages (+4.8%).
   The planner follows the three tables that agree.
-- Unpublished prices stay absent: `REWEAVE_COST` has no Uncommon, Epic or
-  Relic entry.
+- Unpublished prices stay absent: `REWEAVE_COST` has no Relic entry.
+- v8.0: Belt Mastery adds 0.1% per level to the colour set bonus, family
+  bonuses add up, Echo is x1.2 and Bulwark x1.5 (`quirkMult`), Bonus Craft
+  counts in every crafting skill, and the belt's level is the best skill.
 - The worn belt arrives with the profile import as `beltShowcase` (seen
   2026-11-17; the private player.json had none then). The tab reads it from
   `window.IWProfile` on entry and on `iw:profile`, **once per distinct belt**
@@ -142,13 +165,13 @@ item's wiki page gives a chance for, read from items.json's
 Raw gems' prospecting part uses the wiki rule, 1 in (100 × tier)
 (`iwGemDropInfo`): the feed rounds it to one figure (Topaz "0.3%", true
 0.25%). The embed keeps `acquisition_detail` **only on rows that state a
-chance** (526 on 2026-11-11, ~88 KB); a re-embed must keep doing that or
+chance** (533 on 2026-12-16); a re-embed must keep doing that or
 every multi-source item (Upgrade Orbs: 6 sources) loses all but one.
 
 Suite AB covers the profile `xpBonuses` import (search `SUITE AB`): all ten
 skills' parts and effective percentages, multiple Skill Boosts, imported
 server/ZC/team/flats, same-day daily flags (including a known empty set),
-per-skill catch-up, housing-independent flat XP and the game breakdown row.
+no catch-up even when an old profile flags it, housing-independent flat XP and the game breakdown row.
 Fresh imports prefill the controls; IWStore replay must never reapply them,
 and `#new-player-promo` stays manual. Skill Boost chips share the hidden
 comma-list `#skill-boost-skill`; `iwSkillBoostPct(group)` reads that set, so
@@ -193,7 +216,7 @@ unchanged row byte for byte. Its gear prices are post-10-29.156, so
 `craftPatchGearValue()` now stands aside and the feed's price is used.
 
 Suite V covers the Raids tab (search `RAID GUIDES  (v7.1`): one guide per
-boss plus Ashmaw Hard, copied from `/wiki/raid-boss` (read 2026-11-07; lend
+boss plus Ashmaw Hard and Thessaly Hard, copied from `/wiki/raid-boss` (read 2026-12-16; lend
 values are its level-70 figures and are never rescaled). Item stats and drop
 rates come from items.json, never the wiki. The suggested rosters are
 chosen by `tools/raid-sim` (v7.2): all 120 legal rosters simulated fight by
@@ -213,8 +236,9 @@ depends on:
 - Salvaging (player-supplied 2026-10-22, read off the in-game salvage
   window): a raw resource gives its tier (Gravite Ore, T21: 21), a crafted
   item its raw resources × its tier, and it is instant. Recipe sizes come
-  from `orderModel()`'s `rawEach` / `rawPerProcessed`. Prospecting gives the
-  same Salvage per ore plus an action, so the planner never prospects. Each
+  from `orderModel()`'s `rawEach` / `rawPerProcessed`. Prospecting gives
+  4 × tier per 2 ore (double, since December 2026) but takes an action, so the
+  planner never prospects; that only loses below +100% 2x Gather. Each
   order family has a salvage twin (`…SV`) that makes the same things and
   salvages them. The "stock" option salvages the raw resources, bars, cloth
   and Building Parts in player.json at once (never gems, gear, potions or
@@ -302,7 +326,7 @@ Line numbers drift — grep the anchor instead. Ordered as they appear:
 | Header comments | `IDLEWORLDS TOOLKIT —` | Version history **and an orientation guide to the load-bearing rules. Read it.** |
 | Main CSS | `<style>` (first) | ~228 KB. Eight themes: sapphire (default), dark, light, office, emerald, ruby, topaz, pink |
 | Body markup | `class="tab-bar"` | Tabs, panels, and a **duplicated bottom nav** (`class="botnav"`) |
-| Embedded item data | `id="iw-embedded-items"` | **3.8 MB on ONE line.** 7,313-record snapshot (items.json of 2026-11-10) |
+| Embedded item data | `id="iw-embedded-items"` | **4.3 MB on ONE line.** 7,714-record snapshot (items.json of 2026-12-16) |
 | Core engine | `const TIER_NAMES` → `function switchTab` | ~862 KB, the bulk of the logic |
 | Woodcutting & Construction data | `WOODCUTTING & CONSTRUCTION  (v5.4)` | Wood/building names, Parts XP, Assembly bill, add-on buffs — see `constructionPartsXpForLevel` / `buildingBuffs` |
 | Persistence | `IWStore — persistence` | Generic capture by element id |
@@ -534,13 +558,15 @@ re-push shows up on the next load.
 
 ## Repo contents
 
-- `index.html` — **the working file**, v7.9, live since 2026-11-17. v7.9
+- `index.html` — **the working file**, v8.0, live since 2026-12-17. v8.0 catches up with the patches of 2026-11-12 to 2026-12-16:
+  new item data, % ATK, Elemental sets, camps, Supercharge, Thessaly Hard
+  (suite AE). v7.9
   adds the Belt Planner in Skill Tools, filled from the profile's
   `beltShowcase` (suite AD). v7.8 lists every
   wiki drop chance on item cards and tooltips, gems by 1 in (100 × tier)
   (suite AC). v7.7 imports the profile's
   `xpBonuses` into multiple Skill Boost chips and the server/ZC/team/flats,
-  potion and daily controls on a fresh import, with per-skill catch-up,
+  potion and daily controls on a fresh import, with
   housing-independent flat XP and a game breakdown row (suite AB). v7.6
   re-embeds the 2026-11-10 items.json, where smithed chests and leggings have
   2 sockets, and stops tier-named uniques reading as metal (suite AA). v7.5 adds
@@ -614,7 +640,7 @@ branch.** Do not cite it as a source.
   result" from "function missing", which the runner skips silently via
   `typeof pair[1] !== 'function'`.
 - Break a new check on purpose and confirm it fails before trusting it.
-- The embedded item payload is one 2.2 MB line. Never print it, and be careful
+- The embedded item payload is one 4.3 MB line. Never print it, and be careful
   with greps that could match inside it.
 
 ## Never patch `index.html` by rewriting the whole file
