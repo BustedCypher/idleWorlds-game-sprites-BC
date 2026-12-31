@@ -9,7 +9,7 @@
      this comment and the robots tag. Any path-keyed staging behaviour
      switches itself off under /index.html, so a straight copy is safe. -->
 <meta name="robots" content="noindex, nofollow">
-<title>IdleWorlds Toolkit v9.4.3</title>
+<title>IdleWorlds Toolkit v9.4.4</title>
 <meta name="description" content="Plan levels, gear, builds, work orders and raids for IdleWorlds. Free, fan-made, and filled in from your character.">
 <meta name="theme-color" content="#090C12">
 <link rel="icon" type="image/png" href="./assets/app/icon-192.png">
@@ -29,6 +29,11 @@
        CSV) and World Atlas (34 zones). All in assets/world.js + .css. Suite AH.
      - Fixed: a page switch scrolled the title under the top bar. Suite W no
        longer fails when a character is imported. -->
+<!-- v9.4.4 (31 December 2026; player report):
+     - Tailoring armour from Tier 22 up has XP per task of its own, which grows
+       with +1 to +4. The model dropped it, so item cards, gear scores, the Gear
+       tab and the Build Lab showed none or too little (iwTailoringOwnXp).
+       Suite O checks all 850 tailoring rows. -->
 <!-- v9.4.3 (31 December 2026):
      - Build Lab: the armoury opens over the build you are not changing and its
        half of the stats (player idea). The arrows then show what a tried piece
@@ -10830,7 +10835,7 @@
     <div data-ui=brandname class="brandname">IdleWorlds <em>Toolkit</em></div>
     <div data-ui=brandsub class="brandsub">Fan-made companion</div>
   </div>
-  <span data-ui=ver-pill class="ver-pill">v9.4.3</span>
+  <span data-ui=ver-pill class="ver-pill">v9.4.4</span>
   <div data-ui=appbar-spacer class="appbar-spacer"></div>
   <button type="button" class="qs-open" onclick="iwQuickSearch()" aria-label="Search tools, bosses and items" aria-keyshortcuts="Control+K">🔍 <span>Search everything</span><kbd>Ctrl K</kbd></button>
   <!-- Back to the game, below 1060px only: the rail's own button carries it
@@ -28452,10 +28457,18 @@ function iwTailoringBaseDef(tier, slot){
   return row && key ? Number(row[key]) : null;
 }
 
+/** XP per task of the piece itself, beside its set share: 2 per tier above 21,
+ *  plus a quarter of that per upgrade level (at least 1), rounded up. Fitted
+ *  to items.json, whose XP column holds it; suite O checks every row. */
+function iwTailoringOwnXp(tier, level){
+  var own = Math.max(0, 2 * (Number(tier) - 21));
+  return own && own + Math.max(level, Math.ceil(own * level / 4));
+}
+
 /**
  * Complete modeled stats for a Tailoring armour row. This intentionally
  * ignores the enhanced row's rounded display fields and reconstructs:
- *   base armour + exact level/15 set share.
+ *   base armour + its own XP per task + exact level/15 set share.
  * That prevents the planner from treating tooltip rounding as real power.
  */
 function iwTailoringModeledStats(item, display){
@@ -28472,7 +28485,7 @@ function iwTailoringModeledStats(item, display){
   return {
     atk: contrib.atk,
     def: baseDef + contrib.def,
-    xpPerTask: contrib.xpPerTask,
+    xpPerTask: iwTailoringOwnXp(tier, lvl) + contrib.xpPerTask,
     itemFind: contrib.itemFind,
     goldFind: contrib.goldFind,
     gather: contrib.gather,
@@ -28522,7 +28535,7 @@ if (typeof TAILORING_PROGRESSION !== 'undefined') {
           ATK: c.atk > 0 ? c.atk : null,
           DEF: baseDef + c.def
         };
-        slot.xpLevels[lvl] = c.xpPerTask > 0 ? c.xpPerTask : null;
+        slot.xpLevels[lvl] = iwTailoringOwnXp(entry.tier, lvl) + c.xpPerTask || null;
         slot.tailoringEnhancementLevels[lvl] = c;
       }
     });
@@ -45086,10 +45099,14 @@ var ALCHEMY_BOARD_RATE = 2.0125; // 1.4 × 1.15 × 1.25
         } finally { IW_RAID_BOSSES.skarth.released = true; }
         ok('the sweep can fail: with Skarth released, his gear does win a slot (frost trinket: ' + (skarthFrostBis && skarthFrostBis.name) + ')',
            !!skarthFrostBis && iwRaidSource(skarthFrostBis) && iwRaidSource(skarthFrostBis).boss === 'skarth');
-        // Released raid gear does compete: Tyrant's Forgehands (+30 XP/task)
-        // holds the gloves record and must win XP/task gloves at Combat 99.
-        var gl = iwBestInSlot('gloves', 'xptask', 99, null).winner;
-        eq('XP/task gloves BIS at Combat 99', gl && gl.name, "Tempest-Warden's Gauntlets");
+        // Released raid gear does compete: the Gauntlets (+36 XP/task) win the
+        // XP gloves up to Combat 83. Above that, upgraded tailoring gloves print
+        // more (62 at Tier 34 +4); they lost here only while their own XP was
+        // missing (v9.4.4).
+        [[83, "Tempest-Warden's Gauntlets"], [99, 'Primordial Weave Gloves+4']].forEach(function(want){
+          var gl = iwBestInSlot('gloves', 'xptask', want[0], null).winner;
+          eq('XP/task gloves BIS at Combat ' + want[0], gl && gl.name, want[1]);
+        });
       } finally { IW_GEAR_UPGRADE_CAP = savedCap; }
 
       // Raid sets: 3 pieces activate, 2 do not, and two non-overlapping raid
@@ -45192,6 +45209,23 @@ var ALCHEMY_BOARD_RATE = 2.0125; // 1.4 × 1.15 × 1.25
       eq('Tailoring share values checked', checked.tailor, 920);
       eq('Smithing share mismatches' + (firstBad.smith ? ' (first: ' + firstBad.smith + ')' : ''), bad.smith, 0);
       eq('Tailoring share mismatches' + (firstBad.tailor ? ' (first: ' + firstBad.tailor + ')' : ''), bad.tailor, 0);
+
+      // Whole XP per task of every tailoring piece, +0 to +4 (v9.4.4): as
+      // modelled, on its item card, and within rounding in the planner.
+      var xpRows = 0, xpBad = [], cards = {};
+      IDB_STATE.items.forEach(function(it){ cards[it.name] = it; });
+      rows.forEach(function(r){
+        var rec = {name:r.name, tier:r.tier, sub:r.subcategory, cat:'Equipment', def:r.def};
+        if(r.category !== 'Equipment' || !iwIsTailoringArmourRecord(rec)) return;
+        var printed = grab(r.effects_raw, /XP \+(\d+)\/task/), planned = iwParseGearStats(dbRow(r.name)).xpPerTask;
+        xpRows++;
+        if(iwTailoringModeledStats(rec, true).xpPerTask !== printed || (Number(cards[r.name].xpPerTask) || 0) !== printed ||
+           planned > printed || planned <= printed - 1) xpBad.push(r.name + ' prints ' + printed + ', planner ' + planned);
+      });
+      eq('Tailoring rows checked for XP per task', xpRows, 850);
+      eq('Tailoring XP per task mismatches' + (xpBad.length ? ' (first: ' + xpBad[0] + ')' : ''), xpBad.length, 0);
+      eq('Soulweave tier-card XP, +0 to +4',
+         TAILORING_PROGRESSION[26].slots.legs.xpLevels.join(','), '12,15,18,21,24');
 
       // The planner reads the exact share once, not the printed text twice.
       var ph4 = iwParseGearStats(dbRow('Primordite Helm+4'));
@@ -50464,7 +50498,7 @@ var ALCHEMY_BOARD_RATE = 2.0125; // 1.4 × 1.15 × 1.25
 
 <!-- Quick search and the Build Lab (v8.2): last, so every engine global exists. -->
 <script src="./assets/toolkit-ui.js?v=9.4.7"></script>
-<script src="./assets/world.js?v=9.4.4"></script>
+<script src="./assets/world.js?v=9.4.5"></script>
 
 <script>
 /* ════════════════════════════════════════════════════════════════════

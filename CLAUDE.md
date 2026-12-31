@@ -422,7 +422,9 @@ rings, cloaks and uniques; don't trust it.
 
 Suite O pins the fitted upgrade-share formulas against **every** +N row the
 embedded data prints, and pins the row counts (1,148 Smithing / 920
-Tailoring) so an empty comparison cannot pass. Suite P drives the Hollow Night
+Tailoring) so an empty comparison cannot pass. It also checks the XP per task of
+all 850 tailoring rows (v9.4.4): from Tier 22 a piece has XP of its own beside its
+set share (`iwTailoringOwnXp`). Suite P drives the Hollow Night
 gate through `iwHollowNightApply(state, quiet)` and restores the real date's
 state, so it passes before, during and after the event. Its
 `iwHollowNightGate(local, game)` is pure: test dates there, not with the
@@ -732,7 +734,7 @@ re-push shows up on the next load.
 
 ## Repo contents
 
-- `index.html` — **the working file**, v9.4.3 (live since 2026-12-31).
+- `index.html` — **the working file**, v9.4.4 (live since 2026-12-31).
   v9.4 adds every gear stat the wiki lists, and Gear Score (suite AJ).
   v9.3 counts the belt's Bonus Craft in every crafting tool (suite AI). v9.2 puts
   both imports side by side on Start (suite S). v9.1 adds Item Find odds to

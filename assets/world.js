@@ -13,7 +13,7 @@
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
   var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
   var esc = iwTipEsc, root = document.documentElement;
-  var VERSION = '9.4.3', DAY = 864e5;
+  var VERSION = '9.4.4', DAY = 864e5;
   function calm() { return document.body.classList.contains('force-reduce-motion') || matchMedia('(prefers-reduced-motion: reduce)').matches; }
   var compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 2 });
   function short(n) { return compact.format(Math.round(n)); }
@@ -443,6 +443,7 @@
       d.className = 'w-new';
       d.setAttribute('aria-label', 'What is new');
       d.innerHTML = '<div class="w-new-top" style="background-image:url(' + art(20) + ')"><small>Toolkit ' + VERSION + '</small><h2>The world edition</h2></div><ul>' +
+        '<li><b>New in 9.4.4.</b> Fixed: tailoring armour from Tier 22 up now shows its full XP per task, on its card, in its Gear Score, in the Gear Tool and in the Build Lab. Some best XP picks change with it.</li>' +
         '<li><b>New in 9.4.3.</b> In the Build Lab, the gear picker now opens over the build you are not changing, so the one you are changing stays in view with its stats. The arrows show what each piece would change. Prefer the old place? Choose Move to bottom.</li>' +
         '<li><b>New in 9.4.2.</b> % ATK counts as a share of your Attack on every item. In the Build Lab, the gear picker can open beside the build you are changing, and the cloaks it picks come upgraded.</li>' +
         '<li><b>New in 9.4.</b> Every gear stat the game lists can be read, filtered and set as a gear goal, and items show their Gear Score. The Calculator spells out your whole 2x Gather. About a thousand items without a picture now borrow one. Build Lab cloaks can be upgraded to +4, and the World Atlas shows recommended stats, with the resist each special enemy asks for.</li>' +
