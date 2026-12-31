@@ -43,7 +43,7 @@
   var STAT_LABEL = {}, STAT_UNIT = {};
   STATS.forEach(function (s) { STAT_LABEL[s[0]] = s[1]; STAT_UNIT[s[0]] = s[2]; });
 
-  var state = null, undo = [], open = null, sheet = null, root = null;
+  var state = null, undo = [], open = null, sheet = null, root = null, refitTimer = 0;
 
   // ── Items ─────────────────────────────────────────────────────────
   var cache = { rev: null };
@@ -195,7 +195,7 @@
     try { return fn(); } finally { IW_GEAR_GOAL = saved; }
   }
   function goalBuild(goal, level) {
-    var b = { name: 'Best ' + GOALS.filter(function (g) { return g[0] === goal; })[0][1], slots: {} };
+    var b = { name: 'Best ' + GOALS.filter(function (g) { return g[0] === goal; })[0][1], slots: {}, auto: { of: 'goal:' + goal, lv: level } };
     var lo = iwBuildGoalLoadout(level, goal);
     // Defence has no gem of its own: the engine falls back to Attack gems.
     var gem = withGoal(goal, iwRecommendSocketGem) || withGoal('attack', iwRecommendSocketGem);
@@ -467,7 +467,7 @@
       if (grew) best = climb(best.pick);
     }
 
-    var end = judge(best.pick, true), build = { name: 'My target', slots: {} };
+    var end = judge(best.pick, true), build = { name: 'My target', slots: {}, auto: { of: 'target', lv: lv } };
     if (pot) build.pot = pot;
     best.pick.forEach(function (c, s) {
       if (!c) return;
@@ -504,6 +504,9 @@
       var id = raw && raw.pot && raw.pot[k], p = typeof id === 'string' && potions()[id];
       if (p && p.stat === k) (b.pot = b.pot || {})[k] = id;
     });
+    var auto = raw && raw.auto;
+    if (auto && auto.lv >= 1 && (auto.of === 'target' || GOALS.some(function (g) { return 'goal:' + g[0] === auto.of; })))
+      b.auto = { of: auto.of, lv: Number(auto.lv) };
     return b;
   }
   function encode(build) {
@@ -537,8 +540,13 @@
       saved: (Array.isArray(raw.saved) ? raw.saved : []).slice(0, 30).map(clean),
       live: !!raw.live, mods: raw.mods !== false, level: Number(raw.level) || 0,
       stat: STAT_LABEL[raw.stat] ? raw.stat : 'atk', plus: raw.plus >= 0 && raw.plus <= 4 ? Number(raw.plus) : 4,
-      wear: raw.wear !== false, fight: FIGHTS[raw.fight] ? raw.fight : '', want: cleanWant(raw.want)
+      wear: raw.wear !== false, aside: !!raw.aside, aim: raw.aim === 'a' ? 'a' : 'b', v: 2, fight: FIGHTS[raw.fight] ? raw.fight : '', want: cleanWant(raw.want)
     };
+    // Before v2 a "Best ..." build did not record that the lab chose it.
+    if (raw.v !== 2) ['a', 'b'].forEach(function (k) {
+      var b = state[k], g = b && GOALS.filter(function (g) { return b.name === 'Best ' + g[1]; })[0];
+      if (g && !state.saved.some(function (s) { return s.name === b.name; })) b.auto = { of: 'goal:' + g[0], lv: 1 };
+    });
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
   function level() { return state.level || Number(appState.combatLevel) || 100; }
@@ -550,8 +558,21 @@
     if (!state.b) state.b = goalBuild('attack', level());
   }
 
+  /** Builds the lab chose (build.auto) follow the combat level; gear you
+      picked never moves. Returns the sides that were rebuilt. */
+  function refit() {
+    var lv = level();
+    return ['a', 'b'].filter(function (k) {
+      var b = state[k];
+      if (!b || !b.auto || b.auto.lv === lv) return false;
+      state[k] = b.auto.of === 'target' ? optimise(state.want, lv, state.plus, state.mods, b.pot).build : goalBuild(b.auto.of.slice(5), lv);
+      if (b.pot) state[k].pot = b.pot;
+      return true;
+    });
+  }
+
   function commit(fn) {
-    undo.push(JSON.stringify([state.a, state.b]));
+    undo.push(JSON.stringify([state.a, state.b, state.level]));
     if (undo.length > 40) undo.shift();
     fn();
     save();
@@ -564,6 +585,11 @@
     name = name.replace(/^(Enchanted Belt Lv\. )(\d+)$/, function (_, b, n) { return b + Math.min(50, n); });
     return IW_GEAR_SPRITES.markup(name, SLOT_META[slot].icon);
   }
+  /** Hover shows the toolkit's item tooltip; gear it has no record of shows its name. */
+  function tip(id, name) {
+    var hit = iwTipFindItem({ id: id, name: name });
+    return hit ? ' data-iw-hover-item="' + esc(hit.id) + '"' : ' title="' + esc(name) + '"';
+  }
   function sideName(side) { return 'Build ' + side.toUpperCase(); }
 
   var PLUS_OPTIONS = [0, 1, 2, 3, 4].map(function (n) { return '<option value="' + n + '">up to +' + n + '</option>'; }).join('');
@@ -574,9 +600,10 @@
     function side(k) {
       return '<section class="bl-side" data-bl-side="' + k + '" aria-label="' + sideName(k) + '">' +
         '<div class="bl-side-head"><span class="bl-badge" aria-hidden="true">' + k.toUpperCase() + '</span>' +
-        '<select data-bl-source="' + k + '" aria-label="Load gear into ' + sideName(k) + '"></select></div>' +
+        '<button type="button" data-bl-do="fav" data-side="' + k + '"></button></div>' +
+        '<label class="bl-pick">Gear from <select data-bl-source="' + k + '" aria-label="Gear from, ' + sideName(k) + '"></select></label>' +
         '<div class="bl-slots"></div><div class="bl-pots">' + ['atk', 'def'].map(function (p) {
-          return '<select data-bl-pot="' + k + '" data-stat="' + p + '" aria-label="' + sideName(k) + ', ' + STAT_LABEL[p] + ' potion"></select>';
+          return '<label class="bl-pick">' + STAT_LABEL[p] + ' potion <select data-bl-pot="' + k + '" data-stat="' + p + '" aria-label="' + STAT_LABEL[p] + ' potion, ' + sideName(k) + '"></select></label>';
         }).join('') + '</div><div class="bl-sets"></div></section>';
     }
     root.innerHTML =
@@ -605,11 +632,10 @@
           }).join('') + '</select></label>' +
             '<div class="bl-odds"><p class="is-a"><b></b><small></small></p><p class="is-b"><b></b><small></small></p></div>' +
             '<p class="bl-note">An estimate from the game\'s own fight formula, using the combat level above. Village buildings and belt charms are not counted.</p></div>' +
-          '<div class="bl-actions"><button type="button" class="bl-primary" data-bl-do="share">Copy link to Build B</button>' +
-          '<button type="button" data-bl-do="save">Save Build B</button></div>' +
+          '<div class="bl-actions"><button type="button" class="bl-primary" data-bl-do="share">Copy link to Build B</button></div>' +
         '</section>' + side('b') + '</div>' +
       '<section class="panel bl-target"><h3 class="panel-head"><span class="dot"></span>Build to a target</h3><div class="panel-body">' +
-        '<p>Set the least you will accept, then slide up what matters most. Minimums come first; the sliders share out what is left. The result goes in Build B.</p>' +
+        '<p>Set the least you will accept, then slide up what matters most. Minimums come first; the sliders share out what is left.</p>' +
         '<div class="bl-wants">' + WANTS.map(function (k) {
           return '<div class="bl-want" data-want="' + k + '"><b>' + STAT_LABEL[k] + '</b>' +
             '<label>At least <input type="number" min="0" max="9999" inputmode="numeric" data-bl-min="' + k + '" aria-label="Minimum ' + STAT_LABEL[k] + '"></label>' +
@@ -617,12 +643,20 @@
         }).join('') + '</div>' +
         '<div class="bl-actions"><label>Upgrades <select data-bl="plus">' + PLUS_OPTIONS + '</select></label>' +
           '<label class="bl-check"><input type="checkbox" data-bl="mods"> Add enchants and plates</label>' +
-          '<button type="button" class="bl-primary" data-bl-do="target">Find gear for Build B</button>' +
+          ['a', 'b'].map(function (k) {
+            return '<button type="button" class="bl-primary" data-bl-do="target" data-side="' + k + '">Find gear for ' + sideName(k) + '</button>';
+          }).join('') +
           '<button type="button" data-bl-do="reset-target">Reset targets</button></div></div></section>' +
       '<section class="panel bl-raids"><h3 class="panel-head"><span class="dot"></span>Ready for a raid?</h3><div class="panel-body">' +
         '<p>The gear resist and combat level each boss asks for, with Ward up. A minus shows how much resist a build is short.</p><div class="bl-bosses"></div></div></section>';
   }
 
+  /** Where this exact build sits in the favourites, or -1. */
+  function favAt(build) {
+    function key(b) { b = clean(b); delete b.auto; return JSON.stringify(b); }
+    var k = key(build);
+    return state.saved.findIndex(function (b) { return key(b) === k; });
+  }
   function paintSide(side) {
     var b = state[side], other = state[side === 'a' ? 'b' : 'a'], host = $('[data-bl-side="' + side + '"]', root);
     $('.bl-slots', host).innerHTML = LAB_SLOTS.map(function (slot) {
@@ -631,14 +665,19 @@
       var same = (e && e.id) === (o && o.id);
       var on = open && open.side === side && open.slot === slot;
       return '<button type="button" class="bl-slot' + (e ? '' : ' is-empty') + (same ? '' : ' is-diff') + (on ? ' is-open' : '') +
-        '" data-slot="' + slot + '" title="' + esc(e ? e.n : 'Empty ' + SLOT_META[slot].label.toLowerCase() + ' slot') +
-        '" aria-label="' + esc(sideName(side) + ', ' + SLOT_META[slot].label + ': ' + (e ? e.n : 'empty')) + '">' +
+        '" data-slot="' + slot + '"' + (e ? tip(e.id, e.n) : ' title="Empty ' + SLOT_META[slot].label.toLowerCase() + ' slot"') +
+        ' aria-label="' + esc(sideName(side) + ', ' + SLOT_META[slot].label + ': ' + (e ? e.n : 'empty')) + '">' +
         (e ? icon(e.n, slot) : '<span class="bl-ghost" aria-hidden="true">' + SLOT_META[slot].icon + '</span>') +
         '<span class="bl-pips" aria-hidden="true">' + pips + '</span>' + (e && e.m ? '<span class="bl-mod" aria-hidden="true">✦</span>' : '') + '</button>';
     }).join('');
+    var fav = $('[data-bl-do="fav"]', host), on = favAt(b) >= 0;
+    fav.textContent = (on ? '★' : '☆') + ' Favourite';
+    fav.setAttribute('aria-pressed', on);
+    fav.setAttribute('aria-label', 'Favourite ' + sideName(side));
+    fav.title = on ? 'Remove from favourites' : 'Save to favourites on this device';
     $$('[data-bl-pot]', host).forEach(function (el) {
       var k = el.dataset.stat, list = potions(), on = b.pot && b.pot[k];
-      el.innerHTML = '<option value="">No ' + k.toUpperCase() + ' potion</option>' + Object.keys(list).filter(function (id) { return list[id].stat === k; })
+      el.innerHTML = '<option value="">None</option>' + Object.keys(list).filter(function (id) { return list[id].stat === k; })
         .sort(function (p, q) { return list[p].value - list[q].value; }).map(function (id) {
           return '<option value="' + esc(id) + '"' + (id === on ? ' selected' : '') + '>+' + list[id].value + ' · ' + esc(list[id].name) + '</option>';
         }).join('');
@@ -662,7 +701,7 @@
       $('[data-bl-min]', el).value = w.min || '';
       $('[data-bl-weight]', el).value = w.w;
       $('output', el).textContent = w.w || 'off';
-      $('small', el).textContent = !w.min ? '' : short > 0 ? 'Build B is ' + short + ' short' : 'Build B has ' + shown(totals[k]);
+      $('small', el).textContent = !w.min ? '' : short > 0 ? sideName(state.aim) + ' is ' + short + ' short' : sideName(state.aim) + ' has ' + shown(totals[k]);
       el.classList.toggle('is-short', !!w.min && short > 0);
     });
   }
@@ -678,7 +717,7 @@
     ['a', 'b'].forEach(function (k) {
       $('[data-bl-source="' + k + '"]', root).innerHTML = '<option value="" selected>' + esc(state[k].name) + '</option>' +
         group('My character', window.IWProfile && window.IWProfile.equipped ? [['worn', 'My gear']] : []) +
-        group('Saved builds', saved) + group('player.json loadouts', loadouts) +
+        group('Favourites', saved) + group('player.json loadouts', loadouts) +
         group('Best for my level', GOALS.map(function (g) { return ['goal:' + g[0], 'Best ' + g[1]]; })) +
         group('Other', [['empty', 'Start empty']]);
     });
@@ -743,7 +782,7 @@
       }).join('') || '<span class="bl-set is-none">No set bonus</span>';
     });
     paintFight(ev, trial);
-    paintTarget(B);
+    paintTarget(ev[state.aim].totals);
     var raid = window.iwRaidGuide;
     $('.bl-bosses', root).innerHTML = raid.order.map(function (key) {
       var g = raid.guides[key], need = raid.gearResist(g).wardUp, lvl = level() >= g.combat;
@@ -770,7 +809,7 @@
     if (open) paintSheet();
   }
 
-  // ── The armoury: a shelf of gear along the foot of the screen ─────
+  // ── The armoury: gear along the foot of the screen, or down its side ─
   function withPiece(build, slot, row) {
     var b = Object.assign({}, build, { slots: Object.assign({}, build.slots) });
     if (!row) { delete b.slots[slot]; return b; }
@@ -787,6 +826,7 @@
   function edited(build) {
     return / \(edited\)$/.test(build.name) ? build.name : build.name.slice(0, 31) + ' (edited)';
   }
+  function touched(side) { state[side].name = edited(state[side]); delete state[side].auto; }
 
   /** One row per item family, at the highest upgrade up to "+N". */
   function families(slot, maxPlus, test) {
@@ -818,7 +858,8 @@
       '<div class="bl-filters"><input type="search" data-bl="q" placeholder="Find a piece" aria-label="Find a piece">' +
         '<label>Sort by <select data-bl="stat">' + STATS.map(function (s) { return '<option value="' + s[0] + '">' + s[1] + '</option>'; }).join('') + '</select></label>' +
         '<label>Upgrades <select data-bl="plus">' + PLUS_OPTIONS + '</select></label>' +
-        '<label class="bl-check"><input type="checkbox" data-bl="wear"> Only what I can wear</label></div>' +
+        '<label class="bl-check"><input type="checkbox" data-bl="wear"> Only what I can wear</label>' +
+        '<span class="bl-gap"></span><button type="button" data-bl-do="dock"></button></div>' +
       '<div class="bl-shelf"></div>';
     document.body.appendChild(sheet);   // body, so no animated ancestor can trap it
     sheet.addEventListener('click', onClick);
@@ -843,7 +884,7 @@
     var row = rowOf(cur && cur.id), now = row ? itemStats(row)[k] : 0;
     $('.bl-shelf', sheet).innerHTML = list.slice(0, LIMIT).map(function (c) {
       var d = shown(c.v) - shown(now), mine = cur && cur.id === c.row.id;
-      return '<button type="button" class="bl-card' + (mine ? ' is-on' : '') + '" data-id="' + esc(c.row.id) + '">' + icon(c.row.name, open.slot) +
+      return '<button type="button" class="bl-card' + (mine ? ' is-on' : '') + '" data-id="' + esc(c.row.id) + '"' + tip(c.row.id, c.row.name) + '>' + icon(c.row.name, open.slot) +
         '<b>' + esc(c.row.name) + '</b><small>' + (c.row.tier ? 'Tier ' + c.row.tier : 'No tier') + '</small>' +
         '<span>' + shown(c.v).toLocaleString() + STAT_UNIT[k] + ' ' +
         (mine ? '<em>in build</em>' : d ? '<em class="' + (d > 0 ? 'up">▲ ' : 'down">▼ ') + Math.abs(d) + '</em>' : '') + '</span></button>';
@@ -854,23 +895,25 @@
   function paintSheet() {
     var e = state[open.side].slots[open.slot], n = e ? socketsOf(e, open.slot) : 0;
     sheet.dataset.side = open.side;
+    document.body.classList.toggle('bl-sheet-aside', state.aside);
+    $('[data-bl-do="dock"]', sheet).textContent = state.aside ? 'Move to bottom' : 'Move to side';
     $('h3', sheet).innerHTML = '<span class="bl-badge" aria-hidden="true">' + open.side.toUpperCase() + '</span>' +
-      SLOT_META[open.slot].label + (e ? ' <small>' + esc(e.n) + '</small>' : '');
+      SLOT_META[open.slot].label + (e ? ' <small>' + iwItemRefIfKnown(e.n) + '</small>' : '');
     var gems = '';
     for (var i = 0; i < n; i++)
-      gems += '<select data-bl-gem="' + i + '" aria-label="Socket ' + (i + 1) + '"><option value="0">Empty socket</option>' +
+      gems += '<label class="bl-pick">Socket ' + (i + 1) + ' <select data-bl-gem="' + i + '"><option value="0">Empty</option>' +
         Object.keys(CUT_GEM_EFFECT).map(function (t) {
           return '<option value="' + t + '"' + (Number(t) === e.g[i] ? ' selected' : '') + '>' + gemText(t) + ' · ' + esc(cutGemName(t)) + '</option>';
-        }).join('') + '</select>';
-    if (n) gems += '<button type="button" data-bl-do="gem-all" title="Put the first gem in every socket of this build">Use in every socket</button>';
+        }).join('') + '</select></label>';
+    if (n) gems += '<button type="button" data-bl-do="gem-all" title="Put the first gem in every socket of this build">Use in all</button>';
     var mods = e && e.id ? modsFor(open.slot) : [];
-    if (mods.length) gems += '<select data-bl-mod aria-label="Enchant or plate"><option value="">' + (e.x ? 'As imported' : 'No enchant or plate') + '</option>' +
+    if (mods.length) gems += '<label class="bl-pick">Enchant or plate <select data-bl-mod><option value="">' + (e.x ? 'As imported' : 'None') + '</option>' +
       [['e', 'Enchants'], ['p', 'Reinforcement plates']].map(function (g) {
         var rows = mods.filter(function (m) { return m.k[0] === g[0]; });
         return rows.length ? '<optgroup label="' + g[1] + '">' + rows.map(function (m) {
           return '<option value="' + m.k + '"' + (m.k === e.m ? ' selected' : '') + '>+' + m.value + STAT_UNIT[m.stat] + ' ' + STAT_LABEL[m.stat] + ' · ' + TIER_NAMES[m.tier] + '</option>';
         }).join('') + '</optgroup>' : '';
-      }).join('') + '</select>';
+      }).join('') + '</select></label>';
     $('.bl-gems', sheet).innerHTML = gems;
     $('[data-bl="stat"]', sheet).value = state.stat;
     $('[data-bl="plus"]', sheet).value = state.plus;
@@ -890,7 +933,7 @@
     $('h3', sheet).focus({ preventScroll: true });
     // Keep the slot being changed in view above the shelf.
     var under = slotEl(side, slot).getBoundingClientRect().bottom + 16 - (innerHeight - sheet.offsetHeight - (parseFloat(getComputedStyle(sheet).bottom) || 0));
-    if (under > 0) window.scrollBy({ top: under, behavior: calm() ? 'auto' : 'smooth' });
+    if (under > 0 && getComputedStyle(sheet).left === '0px') window.scrollBy({ top: under, behavior: calm() ? 'auto' : 'smooth' });
   }
   function closeSheet(refocus) {
     if (!open) return;
@@ -950,16 +993,16 @@
   var DO = {
     undo: function () {
       var was = undo.pop();
-      if (was) { was = JSON.parse(was); state.a = was[0]; state.b = was[1]; save(); paint(); }
+      if (was) { was = JSON.parse(was); state.a = was[0]; state.b = was[1]; state.level = was[2]; save(); paint(); }
     },
     swap: function () { commit(function () { var t = state.a; state.a = state.b; state.b = t; }); paint(); },
     copy: function () { commit(function () { state.b = clean(state.a); }); paint(); },
     fresh: function () { commit(function () { state.b = empty('New build'); }); paint(); },
-    target: function () {
-      var r = optimise(state.want, level(), state.plus, state.mods, state.b.pot);
-      commit(function () { state.b = r.build; });
+    target: function (el) {
+      var k = state.aim = el.dataset.side, r = optimise(state.want, level(), state.plus, state.mods, state[k].pot);
+      commit(function () { state[k] = r.build; });
       paint();
-      toast(r.short.length ? 'No gear reaches every minimum at this level. This is the closest found.' : 'Build B updated. Undo brings the old one back.');
+      toast(r.short.length ? 'No gear reaches every minimum at this level. This is the closest found.' : sideName(k) + ' updated. Undo brings the old one back.');
     },
     'reset-target': function () { state.want = cleanWant(); save(); paint(); },
     dice: function () {
@@ -967,22 +1010,30 @@
       paint();
       if (!calm()) $$('[data-bl-side="b"] .bl-slot', root).forEach(function (el, i) { setTimeout(spark, i * 45, el, 'b'); });
     },
-    save: function () {
-      var name = window.prompt('Name this build', state.b.name.replace(/ \(edited\)$/, ''));
-      if (!name || !name.trim()) return;
-      state.b.name = name.trim().slice(0, 40);
-      state.saved = state.saved.filter(function (b) { return b.name !== state.b.name; });
-      state.saved.unshift(clean(state.b));
-      state.saved = state.saved.slice(0, 30);
-      save(); paint(); toast('Saved on this device. Find it in either build menu.');
+    fav: function (el) {
+      var b = state[el.dataset.side], at = favAt(b);
+      if (at >= 0) {
+        state.saved.splice(at, 1);
+        save(); paint();
+        return toast('Removed “' + b.name + '” from favourites.');
+      }
+      var name = (window.prompt('Name this favourite', b.name.replace(/ \(edited\)$/, '')) || '').trim().slice(0, 40);
+      if (!name) return;
+      var rest = state.saved.filter(function (s) { return s.name !== name; });
+      if (rest.length >= 30) return toast('30 favourites is the limit. Remove one first.');
+      b.name = name;
+      delete b.auto;   // a named build is yours: the combat level leaves it alone
+      state.saved = [clean(b)].concat(rest);
+      save(); paint(); toast('Added to favourites. Load it from the “Gear from” menu of either build.');
     },
+    dock: function () { state.aside = !state.aside; save(); paintSheet(); },
     share: function () {
       var url = location.origin + location.pathname + SHARE + encode(state.b);
       navigator.clipboard.writeText(url).then(function () { toast('Link copied. Anyone who opens it sees Build B.'); },
         function () { window.prompt('Copy this link', url); });
     },
     remove: function () {
-      commit(function () { state[open.side] = withPiece(state[open.side], open.slot, null); state[open.side].name = edited(state[open.side]); });
+      commit(function () { state[open.side] = withPiece(state[open.side], open.slot, null); touched(open.side); });
       paint();
     },
     close: function () { closeSheet(true); },
@@ -993,7 +1044,7 @@
           var e = state[open.side].slots[slot];
           if (e) for (var i = 0, n = socketsOf(e, slot); i < n; i++) e.g[i] = g;
         });
-        state[open.side].name = edited(state[open.side]);
+        touched(open.side);
       });
       paint();
     }
@@ -1002,10 +1053,10 @@
   function onClick(e) {
     var act = e.target.closest('[data-bl-do]'), card = e.target.closest('.bl-card'),
         slot = e.target.closest('.bl-slot'), boss = e.target.closest('[data-bl-boss]');
-    if (act) return DO[act.dataset.blDo]();
+    if (act) return DO[act.dataset.blDo](act);
     if (card) {
       var at = open, row = rowOf(card.dataset.id), scroll = $('.bl-shelf', sheet).scrollLeft;
-      commit(function () { state[at.side] = withPiece(state[at.side], at.slot, row); state[at.side].name = edited(state[at.side]); });
+      commit(function () { state[at.side] = withPiece(state[at.side], at.slot, row); touched(at.side); });
       var from = card.getBoundingClientRect();
       paint();
       $('.bl-shelf', sheet).scrollLeft = scroll;
@@ -1026,7 +1077,7 @@
     var el = e.target, k = el.dataset.bl;
     if (el.dataset.blSource) return source(el.dataset.blSource, el.value);
     if (el.dataset.blGem) {
-      commit(function () { state[open.side].slots[open.slot].g[Number(el.dataset.blGem)] = Number(el.value); state[open.side].name = edited(state[open.side]); });
+      commit(function () { state[open.side].slots[open.slot].g[Number(el.dataset.blGem)] = Number(el.value); touched(open.side); });
       return paint();
     }
     if (el.dataset.blMod !== undefined) {
@@ -1034,7 +1085,7 @@
         var e = Object.assign({}, state[open.side].slots[open.slot]);
         if (el.value) e.m = el.value; else delete e.m;
         state[open.side].slots[open.slot] = e;
-        state[open.side].name = edited(state[open.side]);
+        touched(open.side);
       });
       return paint();
     }
@@ -1046,9 +1097,20 @@
       });
       return paint();
     }
+    if (k === 'level') {
+      commit(function () { state.level = Math.min(200, Math.max(1, parseInt(el.value, 10) || 1)); });
+      paint();
+      clearTimeout(refitTimer);   // a rebuild takes up to a second a side, so quick steps share one
+      refitTimer = setTimeout(function () {
+        var moved = refit();
+        save(); paint();
+        toast('Level ' + level() + ': ' + (moved.length ? moved.map(sideName).join(' and ') + ' rebuilt. Undo brings the old gear back.' :
+          'your gear stays as you picked it. “Best” and target builds follow the level.'));
+      }, 250);
+      return;
+    }
     if (el.dataset.blMin) state.want[el.dataset.blMin].min = Math.min(9999, Math.max(0, parseInt(el.value, 10) || 0));
     else if (el.dataset.blWeight) state.want[el.dataset.blWeight].w = Number(el.value);
-    else if (k === 'level') state.level = Math.min(200, Math.max(1, parseInt(el.value, 10) || 1));
     else if (k === 'live' || k === 'wear' || k === 'mods') state[k] = el.checked;
     else if (k === 'fight') state.fight = el.value;
     else if (k === 'plus') state.plus = Number(el.value);
@@ -1071,6 +1133,7 @@
     root = $('#bl-root');
     if (!state) load();
     seed();
+    if (refit().length) save();   // the level can change on another tab
     if (!root.firstChild) {
       skeleton();
       root.addEventListener('click', onClick);
@@ -1087,7 +1150,7 @@
     if (!row) return false;
     switchTab('build-lab');
     var slot = iwItemSlotKey(row);
-    commit(function () { state.b = withPiece(state.b, slot, row); state.b.name = edited(state.b); });
+    commit(function () { state.b = withPiece(state.b, slot, row); touched('b'); });
     paint();
     if (!calm()) setTimeout(function () { spark(slotEl('b', slot), 'b'); }, 450);
     return true;
@@ -1116,7 +1179,8 @@
     clearTimeout(profileTimer);
     profileTimer = setTimeout(function () {
       if (!state) load();
-      if (state.a && state.a.name === 'My gear') { state.a = wornBuild() || state.a; save(); }
+      if (state.a && state.a.name === 'My gear') state.a = wornBuild() || state.a;
+      refit(); save();
       if (root && $('#tab-build-lab').classList.contains('active')) paint();
     }, 0);
   });
@@ -1289,8 +1353,31 @@
       wish.frost.min = 9999;
       ok('an impossible minimum is reported', optimise(wish, 62, 4, false).short.join() === 'frost');
       ok('hostile targets are cleaned', cleanWant({ atk: { min: -5, w: 99 }, def: { min: 'x' } }).atk.w === 10 && cleanWant({ atk: { min: -5 } }).atk.min === 0);
+      // 9. Builds the lab chose follow the level, on either side; picked gear stays.
+      var real = state, plain = clean(best);
+      delete plain.auto;
+      try {
+        state = { a: clean(best), b: plain, saved: [], level: 30, plus: 4, mods: false, want: cleanWant() };
+        state.a.pot = { atk: 'iron_atk_potion_super' };
+        var kept = JSON.stringify(plain);
+        ok('only the lab\'s own build is rebuilt', refit().join() === 'a' && JSON.stringify(state.b) === kept);
+        ok('rebuilt gear can be worn at the new level', best.slots.weapon.id !== state.a.slots.weapon.id &&
+          SLOT_ORDER.every(function (k) { var e = state.a.slots[k]; return !e || iwCanEquip(rowOf(e.id), 30); }));
+        ok('a rebuild keeps the potion and happens once', state.a.pot.atk === 'iron_atk_potion_super' && !refit().length);
+        state.b = optimise(state.want, 62, 4, false).build;
+        ok('a target build follows the level too', refit().join() === 'b' && state.b.auto.of === 'target' && state.b.auto.lv === 30);
+        touched('a');
+        state.level = 62;
+        ok('an edited build stops following', refit().join() === 'b');
+        state.saved = [clean(plain)];
+        ok('a favourite is known by its gear', favAt(best) === 0 && favAt(state.a) === -1);
+      } finally { state = real; }
+      ok('a link never follows the level', !decode(encode(best)).auto);
+      ok('a hostile marker is dropped', !clean({ auto: { of: 'goal:evil', lv: 5 } }).auto && !clean({ auto: { of: 'target', lv: 'x' } }).auto);
       ok('goal is restored', IW_GEAR_GOAL === goal);
       ok('the live gem became a lab gem', worn.slots.chest.g[0] === 11);
+      ok('known gear carries the standard tooltip', /data-iw-hover-item="bloodstone_helm_plus_4"/.test(tip('bloodstone_helm_plus_4', 'Bloodstone Helm+4')));
+      ok('unknown gear falls back to its name', tip('', '__lab_"x') === ' title="__lab_&quot;x"');
       ok('tab and hook exist', !!$('#tab-build-lab #bl-root') && $$('[data-tab="build-lab"]').length === 2);
     } catch (e) { fail.push('suite threw: ' + (e && e.message ? e.message : String(e))); }
     finally { window.IWProfile = keep; }

@@ -6,13 +6,14 @@
    read from the item data's own source lines, never typed in.
 
    Storage: iwProgressV1 (snapshots and goals), iwWorldSeenV1 (last "What's
-   new" opened). Controls carry no ids, so IWStore never captures them. */
+   new" opened). Controls carry no ids, so IWStore never captures them, except the
+   Atlas's Item Find row, which IWStore is meant to keep. */
 (function () {
   'use strict';
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
   var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
   var esc = iwTipEsc, root = document.documentElement;
-  var VERSION = '9.0', DAY = 864e5;
+  var VERSION = '9.1', DAY = 864e5;
   function calm() { return document.body.classList.contains('force-reduce-motion') || matchMedia('(prefers-reduced-motion: reduce)').matches; }
   var compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 2 });
   function short(n) { return compact.format(Math.round(n)); }
@@ -329,9 +330,11 @@
 
   /* ══ WORLD ATLAS ═════════════════════════════════════════════════ */
   var index = { rev: null }, VERBS = { Mine: 'mining', Chop: 'woodcutting', Gather: 'gathering', Harvest: 'spellcrafting' };
+  // A second enemy (Zone 18 up) also drops a random gem: /wiki/item-stats and the game client, 2026-12-31.
+  var SECOND_GEM = '1 in 4,000';
   /** One source line of an item: { zone, kind, who, rate }, or null. */
   function readSource(line) {
-    var m = /^Gathered: (\w+) .+ \(Zone (\d+)\)/.exec(line);
+    var m = /^Gathered(?::| —) (\w+) .+ \(Zone (\d+)\)/.exec(line);
     if (m) return { zone: +m[2], kind: 'gather', who: m[1], rate: '' };
     m = /^Combat drop(?::| —) Fight (?:the )?(.+?) \(Zone (\d+)\) — (.+?) per win/.exec(line);
     if (m) return { zone: +m[2], kind: 'common', who: m[1], rate: m[3] };
@@ -343,11 +346,14 @@
     var rev = iwItemDataRevision();
     if (index.rev === rev) return index.z;
     var z = {};
-    for (var i = 1; i <= 34; i++) z[i] = { gather: [], common: [], rare: [], foes: [] };
+    for (var i = 1; i <= 34; i++) z[i] = { gather: [], common: [], rare: [], foes: [], gem: null, second: '' };
     IDB_STATE.items.forEach(function (item) {
+      var g = iwGemDropInfo(item);
+      if (g) z[g.tier].gem = { item: item, rate: g.oneInText };
       String(item.acqDetail || item.acqSummary || '').split(' | ').forEach(function (line) {
         var s = readSource(line);
         if (!s || !z[s.zone]) return;
+        if (s.kind === 'rare' && s.who) z[s.zone].second = s.who;   // only a second enemy has its own rare drops
         z[s.zone][s.kind].push({ item: item, who: s.who, rate: s.rate, n: Number((/1 in ([\d,]+)/.exec(s.rate) || [0, '0'])[1].replace(/,/g, '')) });
         if (s.kind !== 'gather' && s.who && z[s.zone].foes.indexOf(s.who) < 0) z[s.zone].foes.push(s.who);
       });
@@ -356,29 +362,65 @@
     index = { rev: rev, z: z };
     return z;
   }
-  function drop(d, note) {
-    return '<li>' + idbIconMarkup(d.item, '📦') + '<span>' + iwItemRef(d.item) + '<small>' + note + '</small></span>' + (d.rate ? '<em>' + esc(d.rate) + '</em>' : '') + '</li>';
+  /** A rate with Item Find applied: chance × (1 + Item Find / 100), the game's
+      rule (/wiki/item-stats). A chance cannot pass 100%. */
+  function boosted(rate, find) {
+    var p = iwParseChance(rate);
+    if (!p || !find) return rate;
+    p *= 1 + find / 100;
+    if (p >= 1) return 'Guaranteed';
+    if (/%/.test(rate)) return parseFloat((p * 100).toFixed(1)) + '%';
+    return '1 in ' + (1 / p >= 10 ? Math.round(1 / p).toLocaleString('en-US') : Math.round(10 / p) / 10);
+  }
+  function profileFind() { var c = window.IWProfile && window.IWProfile.combatStats; return Math.max(0, Number(c && c.itemFindPercent) || 0); }
+  /** The Item Find the odds use: 0 when off, the typed number, or the imported character's. */
+  function itemFind() {
+    var typed = $('#at-if').value;
+    return !$('#at-if-on').checked ? 0 : typed === '' ? profileFind() : Math.min(9999, Math.max(0, Number(typed) || 0));
+  }
+  function odds(rate, find) {
+    var now = boosted(rate, find);
+    return rate ? '<em' + (now !== rate ? ' title="' + esc(rate) + ' before Item Find"' : '') + '>' + esc(now) + '</em>' : '';
+  }
+  function drop(d, note, find) {
+    return '<li>' + idbIconMarkup(d.item, '📦') + '<span>' + iwItemRef(d.item) + '<small>' + note + '</small></span>' +
+      odds(d.rate, /Item Find/.test(d.item.dropBoostedBy) ? find : 0) + '</li>';
   }
   function atlas() {
-    var host = $('#at-root'), z = zones()[at], levels = {}, mine = skills().length ? homeZone() : 0;
-    skills().forEach(function (s) { levels[s.calc] = effective(s); });
+    var host = $('#at-root'), z = zones()[at], mine = skills().length ? homeZone() : 0;
     if (!$('.at-map', host)) {
-      host.innerHTML = '<div class="at-stage"></div><h3 class="at-h">Travel to a zone</h3><div class="at-map">' + ZONES.slice(1).map(function (n, i) {
+      host.innerHTML = '<div class="at-top"></div><div class="at-stage"></div><h3 class="at-h">Travel to a zone</h3><div class="at-map">' + ZONES.slice(1).map(function (n, i) {
         return '<button type="button" data-zone="' + (i + 1) + '"><img src="' + art(i + 1, true) + '" alt="" loading="lazy" width="480" height="206"><span><small>Zone ' + (i + 1) + '</small>' + n[0] + '</span></button>'; }).join('') + '</div>';
+      $('.at-top', host).after($('#at-luck'));
     }
     $$('.at-map button', host).forEach(function (b) {
       var n = Number(b.dataset.zone);
       if (n === at) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
       b.classList.toggle('mine', n === mine);
     });
-    $('.at-stage', host).innerHTML = '<div class="at-title"><button type="button" data-step="-1" aria-label="Previous zone"' + (at === 1 ? ' disabled' : '') + '>‹</button><div><small>Zone ' + at + ' · ' + esc(TIER_NAMES[at]) + ' tier</small><h3 tabindex="-1">' + ZONES[at][0] + '</h3>' +
-      '<p>' + (z.foes.length ? 'Home of ' + esc(z.foes.join(' and ')) + '.' : '') + '</p></div><button type="button" data-step="1" aria-label="Next zone"' + (at === 34 ? ' disabled' : '') + '>›</button></div>' +
-      '<div class="at-cols"><section class="hq-card"><h3>Gather here</h3><ul>' + z.gather.map(function (d) {
-        var k = VERBS[d.who], lv = TIER_LVL[at], have = levels[k];
-        return drop(d, skillName(k) + ' ' + lv + (have ? have >= lv ? '. <b class="ok">Unlocked</b>' : '. You have ' + have : ''));
-      }).join('') + '</ul></section><section class="hq-card"><h3>Common drops</h3><ul>' + z.common.map(function (d) { return drop(d, 'from ' + esc(d.who)); }).join('') +
+    $('.at-top', host).innerHTML = '<div class="at-title"><button type="button" data-step="-1" aria-label="Previous zone"' + (at === 1 ? ' disabled' : '') + '>‹</button><div><small>Zone ' + at + ' · ' + esc(TIER_NAMES[at]) + ' tier</small><h3 tabindex="-1">' + ZONES[at][0] + '</h3>' +
+      '<p>' + (z.foes.length ? 'Home of ' + esc(z.foes.join(' and ')) + '.' : '') + '</p></div><button type="button" data-step="1" aria-label="Next zone"' + (at === 34 ? ' disabled' : '') + '>›</button></div>';
+    stage();
+  }
+  /** The zone's lists. Redrawn alone while Item Find is typed. */
+  function stage() {
+    var z = zones()[at], levels = {}, find = itemFind(), on = $('#at-if-on').checked, box = $('#at-if'), own = profileFind();
+    skills().forEach(function (s) { levels[s.calc] = effective(s); });
+    box.disabled = !on;
+    box.placeholder = Math.round(own * 10) / 10;
+    $('#at-luck > span').textContent = !on ? '' : box.value !== '' ? 'Clear the number to use your character\'s.' : own ? 'From your imported character.' : 'Type your Item Find, or import your character.';
+    var basis = on ? 'with +' + find.toLocaleString('en-US') + '% Item Find' : 'before Item Find';
+    function need(k) {
+      var lv = TIER_LVL[at], have = levels[k];
+      return skillName(k) + ' ' + lv + (have ? have >= lv ? '. <b class="ok">Unlocked</b>' : '. You have ' + have : '');
+    }
+    $('.at-stage').innerHTML =
+      '<div class="at-cols"><section class="hq-card"><h3>Gather here</h3><ul>' + z.gather.map(function (d) { return drop(d, need(VERBS[d.who]), 0); }).join('') +
+      '</ul></section><div class="at-stack"><section class="hq-card"><h3>Common drops <span>per win, ' + basis + '</span></h3><ul>' + z.common.map(function (d) { return drop(d, 'from ' + esc(d.who), find); }).join('') +
       '</ul><button type="button" class="hq-go" data-tier="' + at + '">Every Tier ' + at + ' item</button></section>' +
-      '<section class="hq-card at-rare"><h3>Rare finds <span>odds per win, before Item Find</span></h3><ul>' + z.rare.map(function (d) { return drop(d, d.who ? 'only from ' + esc(d.who) : 'from any fight here'); }).join('') + '</ul></section></div>';
+      '<section class="hq-card"><h3>Gems <span>' + basis + '</span></h3><ul>' + (z.gem ? drop(z.gem, 'per prospect of ' + esc(GEM_SOURCE_ORE[at]) + '. ' + need('jewelcrafting'), find) : '') +
+      (z.second ? '<li><i class="at-gem" aria-hidden="true">💎</i><span>Any gem, Tier 1 to 17<small>per win against ' + esc(z.second) + ', mostly low tiers</small></span>' + odds(SECOND_GEM, find) + '</li>' : '') + '</ul></section></div>' +
+      '<section class="hq-card at-rare"><h3>Rare finds <span>per win, ' + basis + '</span></h3><ul>' + z.rare.map(function (d) { return drop(d, d.who ? 'only from ' + esc(d.who) : 'from any fight here', find); }).join('') + '</ul></section></div>';
   }
   function travel(z, focusTitle) {
     at = Math.max(1, Math.min(34, z));
@@ -395,6 +437,7 @@
       d.className = 'w-new';
       d.setAttribute('aria-label', 'What is new');
       d.innerHTML = '<div class="w-new-top" style="background-image:url(' + art(20) + ')"><small>Toolkit ' + VERSION + '</small><h2>The world edition</h2></div><ul>' +
+        '<li><b>New in 9.1.</b> Build Lab: favourites, targets for either build, gear that follows your combat level and an armoury you can move to the side. World Atlas: odds with your Item Find.</li>' +
         '<li><b>A world behind every page.</b> All 34 zones, painted, with weather. Raid guides move to the boss\'s own ground. You can turn it off in Settings.</li>' +
         '<li><b>Progress.</b> Each import is saved as a snapshot, so you see XP gained, your pace and how far your goals are.</li>' +
         '<li><b>World Atlas.</b> What you gather, who you fight and every rare drop with its odds, zone by zone.</li>' +
@@ -440,6 +483,7 @@
     if (d.go === 'csv') return csv();
     if (d.go === 'clear' && confirm('Delete every snapshot and goal for this character? This cannot be undone.')) { var b = readBook(); delete b.who[b.cur]; b.cur = null; writeBook(b); progress(); }
   });
+  $('#at-luck').addEventListener('input', function () { if (tabNow() === 'atlas' && at) stage(); });
   document.addEventListener('change', function (e) {
     var k = e.target.dataset && e.target.dataset.goal;
     if (k) { setGoal(k, parseInt(e.target.value, 10) || 0); progress(); }
@@ -457,7 +501,7 @@
   var timer = 0;   // one import, one snapshot, one repaint
   function settle() {
     clearTimeout(timer);
-    timer = setTimeout(function () { record(); var t = tabNow(); if (t === 'home' || t === 'progress') { show(zoneFor(t)); if (t === 'home') home(); else progress(); } }, 450);
+    timer = setTimeout(function () { record(); var t = tabNow(); if (t === 'atlas') atlas(); else if (t === 'home' || t === 'progress') { show(zoneFor(t)); if (t === 'home') home(); else progress(); } }, 450);
   }
   addEventListener('iw:profile', settle);
   addEventListener('iw:skinchange', function () { window.iwWorldEnter(); });
@@ -481,13 +525,20 @@
       for (var i = 1; i <= 34; i++) ok('zone ' + i + ' has gathering and enemies', z[i].gather.length >= 4 && z[i].foes.length >= 1 && z[i].gather.every(function (d) { return VERBS[d.who]; }));
       IDB_STATE.items.forEach(function (it) {
         String(it.acqDetail || it.acqSummary || '').split(' | ').forEach(function (l) {
-          if (!/^(Gathered: .+\(Zone \d+\)|Combat drop.+\(Zone \d+\)|(Ultra-r|R)are zone drop)/.test(l)) return;
+          if (!/^(Gathered(:| —) .+\(Zone \d+\)|Combat drop.+\(Zone \d+\)|(Ultra-r|R)are zone drop)/.test(l)) return;
           lines++; if (readSource(l)) read++;
         });
       });
       ok('all zone source lines read (' + read + ' of ' + lines + ')', lines > 500 && read === lines);
       var one = readSource('Rare zone drop — Fighting the Cinderthrone Warlord (Zone 18) — 1 in 20,000 per win for one of 8 possible pieces, so 1 in 160,000 for this exact piece');
       ok('exact-piece odds win over the shared roll', one && one.zone === 18 && one.who === 'Cinderthrone Warlord' && one.rate === '1 in 160,000');
+      ok('the feed\'s dash wording is read too', (readSource('Gathered — Mine Copper (Zone 1)') || {}).who === 'Mine');
+      ok('every zone has its gem, 1 in 100 x tier', Object.keys(z).every(function (t) { return z[t].gem && z[t].gem.rate === '1 in ' + (100 * t).toLocaleString('en-US'); }));
+      ok('a second enemy lives in Zone 18 to 34 only', Object.keys(z).every(function (t) { return !!z[t].second === (t >= 18) && (!z[t].second || z[t].foes.indexOf(z[t].second) >= 0); }));
+      ok('Item Find boosts every fight drop and gem, and nothing gathered', Object.keys(z).every(function (t) {
+        function lucky(d) { return /Item Find/.test(d.item.dropBoostedBy); }
+        return z[t].common.concat(z[t].rare, z[t].gem).every(lucky) && !z[t].gather.some(lucky); }));
+      ok('Item Find maths', boosted('1 in 2,500', 150) === '1 in 1,000' && boosted('55%', 50) === '82.5%' && boosted('55%', 100) === 'Guaranteed' && boosted('1 in 100', 0) === '1 in 100' && boosted('', 50) === '');
       // Snapshots: total XP round trip, no duplicates, no sample, ordered.
       ok('total XP is cumulative', total(67, 209636086) === 209636086 || Math.abs(total(67, 209636086) - 209636086) < 2);
       ok('XP inside a level is lifted to a total', total(10, 5) === totalXPToReach(1, 10) + 5);

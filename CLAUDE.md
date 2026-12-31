@@ -107,6 +107,13 @@ scenery, the Start dashboard, Progress and the World Atlas. Rules it depends on:
 - **Atlas data is parsed from items.json's source lines** (`readSource`), not
   written by hand. The suite requires every zone line to be read, so a feed
   wording change fails it.
+- **Atlas odds** (`boosted`) follow the game's rule on `/wiki/item-stats`:
+  chance × (1 + Item Find / 100), capped at 100%, only for items whose
+  `drop_boosted_by` names Item Find. The two controls in `#at-luck` carry ids
+  on purpose, so IWStore keeps them; a blank number means the imported
+  character's Item Find. A zone's gem comes from `iwGemDropInfo`; the second
+  enemy's random gem (1 in 4,000, Zone 18 up) is a constant from the wiki and
+  the game client.
 - **Progress records only real imports.** It reads the saved `iw_state_v2`
   profile, not `window.IWProfile`, so fixtures and the sample character never
   become snapshots. XP is stored as a total, not the XP inside a level.
@@ -136,8 +143,17 @@ Rules it depends on:
   item's live stats hold beyond gear and gems (enchants, plates, cloak
   upgrades). It counts only when "Count my live enchants and plates" is on,
   and is never put in a share link.
+- `build.auto` = `{of, lv}` marks a build the lab chose (`goal:<goal>` or
+  `target`) and the level it was made for. `refit()` rebuilds it whenever the
+  level differs. Any hand edit goes through `touched()`, which drops it, as does
+  naming a favourite; links never carry it. A new edit path must call `touched()`,
+  or a level change overwrites the player's gear.
 - `clean()` is the trust boundary for storage and `#build=` links: unknown
   slots, wrong-slot items and bad gem tiers are dropped.
+- Slots and armoury cards carry `data-iw-hover-item="<id>"`: the shared item
+  tooltip on hover and keyboard focus, while the click stays the control's.
+  Use it for any control that already has a click; `iwItemRef()` takes the
+  click for the tooltip.
 - Its controls carry no ids, so IWStore never sees them. State:
   `iwBuildLabV1`. It never writes to the Gear tab's plan.
 - The same file holds quick search (Ctrl+K). After any change to it or to
@@ -212,7 +228,7 @@ item's wiki page gives a chance for, read from items.json's
 Raw gems' prospecting part uses the wiki rule, 1 in (100 × tier)
 (`iwGemDropInfo`): the feed rounds it to one figure (Topaz "0.3%", true
 0.25%). The embed keeps `acquisition_detail` **only on rows that state a
-chance** (533 on 2026-12-16); a re-embed must keep doing that or
+chance** (646 since 2026-12-31); a re-embed must keep doing that or
 every multi-source item (Upgrade Orbs: 6 sources) loses all but one.
 
 Suite AB covers the profile `xpBonuses` import (search `SUITE AB`): all ten
@@ -543,6 +559,16 @@ daily-XP-boost scraper falls back through `r.jina.ai` and `allorigins.win`
 readers; failure there is soft by design, but "soft" now means the same-day
 cache or an explicit "unavailable" — see the Daily XP Boost note above.
 
+**The feed is not better than the embedded list everywhere.** Since 2026-12-31
+`idbParseApiPayload()` runs `iwKeepCorrections()`: where the feed leaves
+sockets or a source blank or "Unknown", our embedded value stays (six socket
+counts, retired camps and caches, the archived Hollow Scroll). A stated value
+always wins. Tailoring +N rows carry base stats in the feed's columns, so
+`iwReadTailoringUpgradeText()` reads the real ones from the effect text. After
+any change here, run the suites twice: once as usual, once with the real feed
+served at `/items.json`. The live host still answers 404 there; the pass-through
+is set up outside this repo.
+
 **One import must equal one repaint.** `applyProfile()` dispatches synthetic
 `change` events on housing-tier / race-select / combat-level, and `schedule()`
 is bound to `change` on exactly those controls. Before v5.3 this re-entered the
@@ -614,7 +640,9 @@ re-push shows up on the next load.
 
 ## Repo contents
 
-- `index.html` — **the working file**, v9.0, live since 2026-12-31. v9.0 is the world
+- `index.html` — **the working file**, v9.1, live since 2026-12-31. v9.1 adds Item Find odds to
+  the Atlas, item tooltips, favourites, a side armoury and level-following
+  builds to the Build Lab. v9.0 is the world
   edition (suite AH), the Build Lab (suite AG) and the sidebar with dropdowns. v8.0 catches up with the patches of 2026-11-12 to 2026-12-16:
   new item data, % ATK, Elemental sets, camps, Supercharge, Thessaly Hard
   (suite AE). v7.9
