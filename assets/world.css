@@ -220,7 +220,7 @@
 [data-skin] :is(.idb-dropdown, .idb-autocomplete, .botnav .skill-tools-menu) { background: rgb(14,19,28) !important; }
 /* Text that sits straight on the scene, outside any panel. */
 [data-skin] :is(.wo-notice, .jpc-intro-note) { background: rgba(9,12,18,.78); border-radius: 12px; }
-[data-skin] :is(.bp-top, .bp-top + .bp-muted, .wo-credit, .gn-lab-row, .goal-head-lbl, .bl-tools, .bl-raids > p, .site-footer-note, .footer-link) { color: var(--ash-text); text-shadow: 0 1px 6px rgba(0,0,0,.95); }
+[data-skin] :is(.bp-top, .bp-top + .bp-muted, .wo-credit, .gn-lab-row, .goal-head-lbl, .bl-tools, .site-footer-note, .footer-link) { color: var(--ash-text); text-shadow: 0 1px 6px rgba(0,0,0,.95); }
 [data-skin] .bl-arena { background: radial-gradient(60% 80% at 0 40%, rgba(224,123,57,.18), transparent 70%), radial-gradient(60% 80% at 100% 40%, rgba(91,155,213,.18), transparent 70%), rgba(9,12,18,.86); border-color: rgb(var(--w-rgb) / .22); }
 /* The eight colour themes only paint the classic page. */
 [data-skin] .set-row:has(> .set-control > .swatches) { display: none; }

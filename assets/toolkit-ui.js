@@ -583,13 +583,13 @@
       '<div class="bl-tools">' +
         '<label class="bl-level">Combat level <input type="number" min="1" max="200" data-bl="level"></label>' +
         '<label class="bl-check"><input type="checkbox" data-bl="live"> Count my live enchants and plates</label>' +
-        '<span class="bl-gap"></span>' +
+        '<span class="bl-tool-set">' +
         '<button type="button" data-bl-do="fresh">Start Build B empty</button>' +
         '<button type="button" data-bl-do="undo">↶ Undo</button>' +
         '<button type="button" data-bl-do="swap">⇄ Swap sides</button>' +
         '<button type="button" data-bl-do="copy">Copy A to B</button>' +
         '<button type="button" data-bl-do="dice">🎲 Surprise me</button>' +
-      '</div>' +
+      '</span></div>' +
       '<div class="bl-arena"><div class="bl-embers" aria-hidden="true">' + embers + '</div>' + side('a') +
         '<section class="bl-duel" aria-label="Stat comparison">' +
           '<p class="bl-verdict" role="status"></p>' +
@@ -608,7 +608,7 @@
           '<div class="bl-actions"><button type="button" class="bl-primary" data-bl-do="share">Copy link to Build B</button>' +
           '<button type="button" data-bl-do="save">Save Build B</button></div>' +
         '</section>' + side('b') + '</div>' +
-      '<section class="bl-target"><h3>Build to a target</h3>' +
+      '<section class="panel bl-target"><h3 class="panel-head"><span class="dot"></span>Build to a target</h3><div class="panel-body">' +
         '<p>Set the least you will accept, then slide up what matters most. Minimums come first; the sliders share out what is left. The result goes in Build B.</p>' +
         '<div class="bl-wants">' + WANTS.map(function (k) {
           return '<div class="bl-want" data-want="' + k + '"><b>' + STAT_LABEL[k] + '</b>' +
@@ -618,9 +618,9 @@
         '<div class="bl-actions"><label>Upgrades <select data-bl="plus">' + PLUS_OPTIONS + '</select></label>' +
           '<label class="bl-check"><input type="checkbox" data-bl="mods"> Add enchants and plates</label>' +
           '<button type="button" class="bl-primary" data-bl-do="target">Find gear for Build B</button>' +
-          '<button type="button" data-bl-do="reset-target">Reset targets</button></div></section>' +
-      '<section class="bl-raids"><h3>Ready for a raid?</h3>' +
-        '<p>The gear resist and combat level each boss asks for, with Ward up. A minus shows how much resist a build is short.</p><div class="bl-bosses"></div></section>';
+          '<button type="button" data-bl-do="reset-target">Reset targets</button></div></div></section>' +
+      '<section class="panel bl-raids"><h3 class="panel-head"><span class="dot"></span>Ready for a raid?</h3><div class="panel-body">' +
+        '<p>The gear resist and combat level each boss asks for, with Ward up. A minus shows how much resist a build is short.</p><div class="bl-bosses"></div></div></section>';
   }
 
   function paintSide(side) {

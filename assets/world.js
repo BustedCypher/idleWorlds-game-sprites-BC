@@ -398,7 +398,7 @@
         '<li><b>A world behind every page.</b> All 34 zones, painted, with weather. Raid guides move to the boss\'s own ground. You can turn it off in Settings.</li>' +
         '<li><b>Progress.</b> Each import is saved as a snapshot, so you see XP gained, your pace and how far your goals are.</li>' +
         '<li><b>World Atlas.</b> What you gather, who you fight and every rare drop with its odds, zone by zone.</li>' +
-        '<li><b>Build Lab.</b> Two loadouts head to head, with a link you can share.</li>' +
+        '<li><b>Build Lab.</b> Build a loadout from nothing, with gems, enchants and potions. See its win chance in any zone, or set the stats you want and let it find the gear.</li>' +
         '<li><b>A Start page about you.</b> Closest tier unlocks, goals and latest gains.</li></ul><form method="dialog"><button class="bl-primary">Let\'s go</button></form>';
       d.addEventListener('click', function (e) { if (e.target === d) d.close(); });
     }

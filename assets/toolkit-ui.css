@@ -85,6 +85,7 @@ details.panel[open] > .panel-body { animation: labDrop .25s ease-out; }
 /* ── Build Lab ──────────────────────────────────────────────────────── */
 .bl-gap { flex: 1; }
 .bl-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-bottom: 12px; font-size: 13px; color: var(--text-2); }
+.bl-tool-set { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
 .bl-level { display: inline-flex; align-items: center; gap: 8px; }
 .bl-tools input[type="number"] { width: 68px; min-height: 34px; padding: 4px 8px; }
 .bl-check { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; }
@@ -161,17 +162,16 @@ details.panel[open] > .panel-body { animation: labDrop .25s ease-out; }
 .bl-fight { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border-2); text-align: center; font-size: 13px; color: var(--text-2); }
 .bl-fight select { display: inline-block; width: auto; max-width: 100%; min-height: 32px; margin-left: 6px; font-size: 13px; }
 .bl-odds { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 8px 0 6px; }
-.bl-odds b { display: block; font: 700 26px var(--display); font-variant-numeric: tabular-nums; color: var(--text); }
+.bl-odds b { display: block; font: 700 26px var(--font); font-variant-numeric: tabular-nums; color: var(--text); }
 .bl-odds .is-a b { border-bottom: 3px solid var(--lab-a); }
 .bl-odds .is-b b { border-bottom: 3px solid var(--lab-b); }
-.bl-odds small { display: block; margin-top: 5px; font-size: 12px; line-height: 1.5; }
+.bl-odds small { display: block; text-wrap: balance; margin-top: 5px; font-size: 12px; line-height: 1.5; }
 .bl-note { font-size: 12px; line-height: 1.45; color: var(--text-2); }
 
-.bl-target { margin-top: 22px; }
-.bl-target h3 { font: 600 17px var(--display); color: var(--text); }
-.bl-target > p { margin: 2px 0 10px; font-size: 13px; color: var(--text-2); }
-.bl-wants { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); gap: 6px 24px; }
-.bl-want { display: grid; grid-template-columns: 112px 124px minmax(0, 1fr) 24px; align-items: center; gap: 0 10px; min-height: 38px; font-size: 13px; color: var(--text-2); }
+:is(.bl-target, .bl-raids) { margin-top: 18px; }
+:is(.bl-target, .bl-raids) .panel-body > p { margin: 0 0 12px; font-size: 13px; color: var(--text-2); }
+.bl-wants { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr)); gap: 6px 28px; }
+.bl-want { display: grid; grid-template-columns: 112px 124px minmax(0, 1fr) 24px; align-items: center; align-content: start; gap: 0 10px; min-height: 38px; font-size: 13px; color: var(--text-2); }
 .bl-want b { font-weight: 600; color: var(--text); }
 .bl-want label { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
 .bl-want input[type="number"] { width: 64px; min-height: 32px; padding: 4px 6px; font-size: 13px; }
@@ -183,9 +183,6 @@ details.panel[open] > .panel-body { animation: labDrop .25s ease-out; }
 .bl-target .bl-actions { align-items: center; justify-content: flex-start; font-size: 13px; color: var(--text-2); }
 .bl-target .bl-actions select { display: inline-block; width: auto; min-height: 32px; margin-left: 6px; font-size: 13px; }
 
-.bl-raids { margin-top: 22px; }
-.bl-raids h3 { font: 600 17px var(--display); color: var(--text); }
-.bl-raids > p { margin: 2px 0 10px; font-size: 13px; color: var(--text-2); }
 .bl-bosses { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
 .bl-boss {
   --el: #E0713C; display: grid; gap: 3px; padding: 10px 12px; text-align: left; cursor: pointer; color: var(--text); font: 13px var(--font);
@@ -203,6 +200,10 @@ details.panel[open] > .panel-body { animation: labDrop .25s ease-out; }
 
 /* The engine blanks this for its own silhouettes; the lab has none. */
 :is(.bl-slot, .bl-card, .bl-fly, .qs-row) .iw-gear-sprite-fallback { font-size: 24px; opacity: .6; }
+
+/* Same badge size as the item cards: full size hides a small icon. */
+:is(.bl-slot, .bl-card) .iw-gear-sprite-upgrade { width: 40%; height: 40%; }
+:is(.bl-slot, .bl-card) .iw-gear-sprite-upgrade-text { display: grid; place-items: center; min-width: 0; width: 100%; height: 100%; padding: 0; font-size: 10px; line-height: 1.2; }
 
 /* The armoury shelf. Fixed, so the duel above stays in view while browsing. */
 .bl-sheet {
@@ -245,6 +246,7 @@ body.bl-sheet-open { padding-bottom: 300px; }
 @media (max-width: 1059px) { .bl-sheet { bottom: calc(63px + env(safe-area-inset-bottom, 0px)); } body.bl-sheet-open { padding-bottom: 410px; } }
 @media (max-width: 760px) {
   .bl-gap { display: none; }
+  .bl-tool-set { margin-left: 0; }
   .bl-arena { grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 12px; }
   .bl-slots { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
   .bl-row { grid-template-columns: 40px minmax(0,1fr) 84px minmax(0,1fr) 40px 50px; gap: 5px; height: 30px; }
