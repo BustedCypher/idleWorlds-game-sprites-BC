@@ -218,9 +218,11 @@ Rules it depends on:
   or a level change overwrites the player's gear.
 - `clean()` is the trust boundary for storage and `#build=` links: unknown
   slots, wrong-slot items and bad gem tiers are dropped.
-- The armoury opens at the foot of the screen (default) or, with `state.aside`, in
-  the **other** build's column (`berth`, `placeSheet`), from 800px up. There it is
-  a child of `root`, so a new `root` listener must skip it (`fromSheet`).
+- The armoury opens over the **other** build and its half of the stats (`berth`,
+  `placeSheet`; the default since v9.4.3, `state.aside`), or at the foot of the
+  screen: by choice, and always below 800px. Beside a build it is a child of
+  `root`, so a new `root` listener must skip it (`fromSheet`), and the arrows show
+  what a tried piece changes, not B minus A (`arrow`).
 - Slots and armoury cards carry `data-iw-hover-item="<id>"`: the shared item
   tooltip on hover and keyboard focus, while the click stays the control's.
   Use it for any control that already has a click; `iwItemRef()` takes the
@@ -730,7 +732,7 @@ re-push shows up on the next load.
 
 ## Repo contents
 
-- `index.html` — **the working file**, v9.4.2 (live since 2026-12-31).
+- `index.html` — **the working file**, v9.4.3 (live since 2026-12-31).
   v9.4 adds every gear stat the wiki lists, and Gear Score (suite AJ).
   v9.3 counts the belt's Bonus Craft in every crafting tool (suite AI). v9.2 puts
   both imports side by side on Start (suite S). v9.1 adds Item Find odds to

@@ -272,30 +272,51 @@ body.bl-sheet-open { padding-bottom: 300px; }
 .bl-card span:last-child { font-size: 13px; font-weight: 700; }
 .bl-card em { font-style: normal; font-size: 11.5px; }
 
-/* The same shelf in the other build's column, beside the build being changed. */
+/* The same shelf over the other build and its half of the stats. The build being changed stays in view. */
 .bl-arena:has(.bl-sheet:not([hidden])) { gap: 14px; padding: 14px; }
-.bl-arena:has([data-bl-side="b"] > .bl-sheet:not([hidden])) { grid-template-columns: 136px minmax(290px, 1fr) minmax(240px, 320px); }
-.bl-arena:has([data-bl-side="a"] > .bl-sheet:not([hidden])) { grid-template-columns: minmax(240px, 320px) minmax(290px, 1fr) 136px; }
-.bl-arena:has(.bl-sheet:not([hidden])) .bl-row { grid-template-columns: 40px minmax(0,1fr) 92px minmax(0,1fr) 40px 50px; gap: 5px; }
-.bl-arena:has(.bl-sheet:not([hidden])) .bl-legend { margin-right: 55px; }
-.bl-side:has(> .bl-sheet:not([hidden])) > :not(.bl-sheet) { display: none; }
+.bl-arena:has([data-bl-side="b"] > .bl-sheet:not([hidden])) { grid-template-columns: 136px clamp(265px, 32%, 300px) minmax(290px, 1fr); }
+.bl-arena:has([data-bl-side="a"] > .bl-sheet:not([hidden])) { grid-template-columns: minmax(290px, 1fr) clamp(265px, 32%, 300px) 136px; }
+.bl-side:has(> .bl-sheet:not([hidden])) > :not(.bl-sheet),
+.bl-arena:has([data-bl-side="b"] > .bl-sheet:not([hidden])) .bl-duel :is(.is-b, [data-v="b"]),
+.bl-arena:has([data-bl-side="a"] > .bl-sheet:not([hidden])) .bl-duel :is(.is-a, [data-v="a"]) { display: none; }
+.bl-arena:has([data-bl-side="b"] > .bl-sheet:not([hidden])) .bl-row { grid-template-columns: 40px minmax(0,1fr) 92px 50px; gap: 5px; }
+.bl-arena:has([data-bl-side="a"] > .bl-sheet:not([hidden])) .bl-row { grid-template-columns: 92px minmax(0,1fr) 40px 50px; gap: 5px; }
+.bl-arena:has(.bl-sheet:not([hidden])) .bl-legend { margin-right: 0; }
+.bl-arena:has(.bl-sheet:not([hidden])) .bl-odds { grid-template-columns: 1fr; }
+.bl-arena:has(.bl-sheet:not([hidden])) .bl-verdict { min-height: 6em; font-size: 14px; }   /* four lines, so trying a piece never moves the rows */
 .bl-side > .bl-sheet:not([hidden]) {
-  position: sticky; z-index: 1; top: 68px; bottom: auto; max-height: min(100dvh - 84px, 780px); scroll-margin: 68px 0 16px; padding: 12px;
+  position: sticky; z-index: 1; top: 68px; bottom: auto; max-height: min(100dvh - 84px, 780px); scroll-margin: 68px 0 16px; padding: 12px; container-type: inline-size;
   display: flex; flex-direction: column; border: 1px solid var(--border-3); border-top: 2px solid var(--lab-a); border-radius: 12px; box-shadow: none; animation-name: labDrop;
 }
 .bl-side > .bl-sheet[data-side="a"] .bl-badge { background: var(--lab-a); }
 .bl-side > .bl-sheet[data-side="b"] { border-top-color: var(--lab-b); }
-.bl-side > .bl-sheet h3 { flex: 1 0 100%; padding-right: 44px; }
-.bl-side > .bl-sheet [data-bl-do="close"] { position: absolute; top: 12px; right: 12px; }
+.bl-side > .bl-sheet .bl-sheet-head, .bl-side > .bl-sheet .bl-filters { gap: 6px 8px; }
+.bl-side > .bl-sheet h3 { flex: 1 1 0; min-width: 0; }
+.bl-side > .bl-sheet h3 small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bl-side > .bl-sheet input[type="search"] { flex: 1 1 0; min-width: 70px; }
-.bl-side > .bl-sheet .bl-filters label:has([data-bl="stat"]) { order: 1; }
-.bl-side > .bl-sheet .bl-filters .bl-check { order: 2; }
 .bl-side > .bl-sheet .bl-gap { display: none; }
-.bl-side > .bl-sheet .bl-gems { order: 1; flex: 1 0 100%; }
-.bl-side > .bl-sheet .bl-gems .bl-pick { flex: 1 1 45%; }
-.bl-side > .bl-sheet .bl-gems select { width: 100%; min-width: 0; }
-.bl-side > .bl-sheet .bl-shelf { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; align-content: start; overflow: hidden auto; }
+.bl-side > .bl-sheet .bl-gems { order: 2; flex: 1 0 100%; }
+.bl-side > .bl-sheet .bl-gems:empty { display: none; }
+.bl-side > .bl-sheet .bl-gems .bl-pick { flex: 1 1 120px; min-width: 0; }
+.bl-side > .bl-sheet .bl-gems select { width: 100%; min-width: 0; max-width: none; }
+.bl-side > .bl-sheet .bl-shelf { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); align-content: start; overflow: hidden auto; }
 .bl-side > .bl-sheet .bl-shelf > p { grid-column: 1 / -1; }
+/* Too narrow for one title row: the name and Close first, the other buttons below. */
+@container (max-width: 480px) {
+  .bl-side > .bl-sheet h3 { flex-basis: calc(100% - 60px); }
+  .bl-side > .bl-sheet :is([data-bl-do="remove"], [data-bl-do="dock"]) { order: 1; }
+}
+/* Narrower still: the filters take two rows, and small cards leave room for two rows of gear. */
+@container (max-width: 380px) {
+  .bl-side > .bl-sheet .bl-filters { margin: 6px 0; }
+  .bl-side > .bl-sheet .bl-filters label:has([data-bl="stat"]) { order: 1; flex: 1 1 110px; min-width: 0; font-size: 0; }   /* the label is still read out */
+  .bl-side > .bl-sheet .bl-filters [data-bl="stat"] { width: 100%; }
+  .bl-side > .bl-sheet .bl-filters .bl-check { order: 2; }
+  .bl-side > .bl-sheet .bl-gems small { flex: 1 1 120px; width: auto; min-width: 0; line-height: 1.25; }
+  .bl-side > .bl-sheet .bl-shelf { grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); padding-bottom: 4px; }
+  .bl-side > .bl-sheet .bl-card { padding: 5px; }
+  .bl-side > .bl-sheet .bl-card .iw-gear-sprite-host { width: 38px; height: 38px; }
+}
 /* Clear of the bottom nav. */
 @media (max-width: 1059px) { .bl-side > .bl-sheet:not([hidden]) { max-height: min(100dvh - 148px, 780px); scroll-margin-bottom: 80px; } }
 @media (max-width: 799px) { .bl-sheet [data-bl-do="dock"] { display: none; } }

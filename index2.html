@@ -9,7 +9,7 @@
      this comment and the robots tag. Any path-keyed staging behaviour
      switches itself off under /index.html, so a straight copy is safe. -->
 <meta name="robots" content="noindex, nofollow">
-<title>IdleWorlds Toolkit v9.4.2</title>
+<title>IdleWorlds Toolkit v9.4.3</title>
 <meta name="description" content="Plan levels, gear, builds, work orders and raids for IdleWorlds. Free, fan-made, and filled in from your character.">
 <meta name="theme-color" content="#090C12">
 <link rel="icon" type="image/png" href="./assets/app/icon-192.png">
@@ -29,6 +29,10 @@
        CSV) and World Atlas (34 zones). All in assets/world.js + .css. Suite AH.
      - Fixed: a page switch scrolled the title under the top bar. Suite W no
        longer fails when a character is imported. -->
+<!-- v9.4.3 (31 December 2026):
+     - Build Lab: the armoury opens over the build you are not changing and its
+       half of the stats (player idea). The arrows then show what a tried piece
+       changes. "Move to bottom" keeps the old place. Suite AG. -->
 <!-- v9.4.2 (31 December 2026):
      - Build Lab: the armoury can open beside the build being changed ("Move
        beside build"), from 800px up. Suite AG.
@@ -10753,7 +10757,7 @@
     .sb-chip.sb-pop,.sb-chip.sb-pop .sb-glyph{animation:none}.sb-chip.sb-pop::after{display:none}}
 </style>
 
-<link data-iw-sheet="shared" rel="stylesheet" href="./assets/toolkit-ui.css?v=9.4.1">
+<link data-iw-sheet="shared" rel="stylesheet" href="./assets/toolkit-ui.css?v=9.4.3">
 <link data-iw-sheet="shared" rel="stylesheet" href="./assets/world.css?v=9.0.7">
 <script>
 /* ── Skin switch — pre-paint. ─────────────────────────────────────────
@@ -10826,7 +10830,7 @@
     <div data-ui=brandname class="brandname">IdleWorlds <em>Toolkit</em></div>
     <div data-ui=brandsub class="brandsub">Fan-made companion</div>
   </div>
-  <span data-ui=ver-pill class="ver-pill">v9.4.2</span>
+  <span data-ui=ver-pill class="ver-pill">v9.4.3</span>
   <div data-ui=appbar-spacer class="appbar-spacer"></div>
   <button type="button" class="qs-open" onclick="iwQuickSearch()" aria-label="Search tools, bosses and items" aria-keyshortcuts="Control+K">🔍 <span>Search everything</span><kbd>Ctrl K</kbd></button>
   <!-- Back to the game, below 1060px only: the rail's own button carries it
@@ -50459,8 +50463,8 @@ var ALCHEMY_BOARD_RATE = 2.0125; // 1.4 × 1.15 × 1.25
 </script>
 
 <!-- Quick search and the Build Lab (v8.2): last, so every engine global exists. -->
-<script src="./assets/toolkit-ui.js?v=9.4.6"></script>
-<script src="./assets/world.js?v=9.4.3"></script>
+<script src="./assets/toolkit-ui.js?v=9.4.7"></script>
+<script src="./assets/world.js?v=9.4.4"></script>
 
 <script>
 /* ════════════════════════════════════════════════════════════════════

@@ -632,7 +632,8 @@
       saved: (Array.isArray(raw.saved) ? raw.saved : []).slice(0, 30).map(clean),
       live: !!raw.live, mods: raw.mods !== false, level: Number(raw.level) || 0,
       stat: STAT_LABEL[raw.stat] ? raw.stat : 'atk', plus: raw.plus >= 0 && raw.plus <= 4 ? Number(raw.plus) : 4,
-      wear: raw.wear !== false, aside: !!raw.aside, aim: raw.aim === 'a' ? 'a' : 'b', v: 3, fight: FIGHTS[raw.fight] ? raw.fight : '', want: cleanWant(raw.want)
+      wear: raw.wear !== false, aside: raw.v >= 4 ? !!raw.aside : true, aim: raw.aim === 'a' ? 'a' : 'b', v: 4,   // v4: beside the build is the default
+      fight: FIGHTS[raw.fight] ? raw.fight : '', want: cleanWant(raw.want)
     };
     // Before v2 a "Best ..." build did not record that the lab chose it.
     if (!(raw.v >= 2)) ['a', 'b'].forEach(function (k) {
@@ -871,17 +872,25 @@
     return 'Build B gains ' + top(gains) + ', and gives up ' + top(losses) + '.';
   }
 
+  /** A build's sets and totals, and the totals as its rows show them. */
+  function measured(build) {
+    var ev = evaluate(build, state.live), t = ev.totals;
+    ev.shown = Object.assign({}, t, { atk: t.atk + atkShare(t, t.atkPct, level()) });
+    return ev;
+  }
+  /** What a row's arrow shows: Build B against Build A. While the armoury covers
+      one of them, what the piece being tried changes in the other (`side`), which has `now`. */
+  function arrow(a, b, side, now) { return side ? (side === 'a' ? a : b) - now : b - a; }
   /** `trial` = { side, build } while a piece in the armoury is hovered. */
   function paintDuel(trial) {
-    var ev = {};
-    ['a', 'b'].forEach(function (k) { ev[k] = evaluate(trial && trial.side === k ? trial.build : state[k], state.live); });
-    ['a', 'b'].forEach(function (k) { var t = ev[k].totals; ev[k].shown = Object.assign({}, t, { atk: t.atk + atkShare(t, t.atkPct, level()) }); });
-    var A = ev.a.shown, B = ev.b.shown;
+    var ev = {}, solo = open && berth(open.side, state.aside, ROOMY.matches) ? open.side : '';
+    ['a', 'b'].forEach(function (k) { ev[k] = measured(trial && trial.side === k ? trial.build : state[k]); });
+    var A = ev.a.shown, B = ev.b.shown, now = solo && trial ? measured(state[solo]).shown : solo && ev[solo].shown;
     $('.bl-duel', root).classList.toggle('is-trial', !!trial);
     $('.bl-verdict', root).innerHTML = verdict(A, B);
     if (sheet) $('.bl-sheet-verdict', sheet).innerHTML = verdict(A, B);   // phones: the shelf covers the duel
     $$('.bl-row', root).forEach(function (row) {
-      var k = row.dataset.stat, a = shown(A[k], k), b = shown(B[k], k), top = Math.max(a, b, 1), d = b - a;
+      var k = row.dataset.stat, a = shown(A[k], k), b = shown(B[k], k), top = Math.max(a, b, 1), d = arrow(a, b, solo, solo && shown(now[k], k));
       tween($('[data-v="a"]', row), a, STAT_UNIT[k]);
       tween($('[data-v="b"]', row), b, STAT_UNIT[k]);
       $('.is-a i', row).style.transform = 'scaleX(' + Math.max(0, a) / top + ')';
@@ -1044,7 +1053,7 @@
     var under = slotEl(open.side, open.slot).getBoundingClientRect().bottom + 16 - (innerHeight - sheet.offsetHeight - (parseFloat(getComputedStyle(sheet).bottom) || 0));
     if (under > 0) window.scrollBy({ top: under, behavior: how });
   }
-  ROOMY.addEventListener('change', function () { if (open) placeSheet(); });
+  ROOMY.addEventListener('change', function () { if (open) { placeSheet(); paintDuel(); } });
 
   function paintSheet() {
     var e = state[open.side].slots[open.slot], n = e ? socketsOf(e, open.slot) : 0;
@@ -1178,7 +1187,7 @@
       state.saved = [clean(b)].concat(rest);
       save(); paint(); toast('Added to favourites. Load it from the “Gear from” menu of either build.');
     },
-    dock: function (el) { state.aside = !state.aside; save(); placeSheet(); reveal(); el.focus({ preventScroll: true }); },   // moving it drops the focus
+    dock: function (el) { state.aside = !state.aside; save(); placeSheet(); paintDuel(); reveal(); el.focus({ preventScroll: true }); },   // moving it drops the focus
     share: function () {
       var url = location.origin + location.pathname + SHARE + encode(state.b);
       navigator.clipboard.writeText(url).then(function () { toast('Link copied. Anyone who opens it sees Build B.'); },
@@ -1685,6 +1694,19 @@
       ok('unknown gear falls back to its name', tip('', '__lab_"x') === ' title="__lab_&quot;x"');
       ok('beside a build, the armoury takes the other build\'s column; a narrow screen keeps it at the foot',
         [berth('a', true, true), berth('b', true, true), berth('a', false, true), berth('b', true, false)].join() === 'b,a,,');
+      ok('the arrows compare the builds, or a tried piece with the gear it replaces',
+        [arrow(60, 581, ''), arrow(45, 581, 'a', 60), arrow(60, 590, 'b', 581), arrow(60, 581, 'a', 60)].join() === '521,-15,9,0');
+      var heldState = state, stored = localStorage.getItem(KEY);
+      try {
+        ok('beside the build is the default, once, and a later choice sticks', [null, { v: 3, aside: false }, { v: 4, aside: false }, { v: 4, aside: true }].map(function (raw) {
+          localStorage.setItem(KEY, JSON.stringify(raw));
+          load();
+          return state.aside;
+        }).join() === 'true,true,false,true');
+      } finally {
+        state = heldState;
+        if (stored === null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, stored);
+      }
       ok('tab and hook exist', !!$('#tab-build-lab #bl-root') && $$('[data-tab="build-lab"]').length === 2);
     } catch (e) { fail.push('suite threw: ' + (e && e.message ? e.message : String(e))); }
     finally { window.IWProfile = keep; }
