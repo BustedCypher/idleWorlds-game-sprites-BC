@@ -109,13 +109,15 @@ depends on:
   Zone 28. Resists are flat numbers, never printed with `%` (`iwGoalUnit`).
 - Caps are per outfit: Steal 1%, Echo 10, Arcana 30, Focus 15, Resonance 30.
   Totals are also floored at 0, because cache gear can lower a stat.
-- % ATK is a goal of its own but must never move an Attack score or join
-  `totals` (`equipped.atkPct`).
+- **% ATK is worth its share of the character's current ATK** wherever Attack
+  counts (Curtis, 2026-12-31: 3% of 300 is worth 9), on every item:
+  `iwAtkShare(pct)` in the Gear tab; `atkShare()` in the Build Lab, where the
+  ATK is that of the build shown. It is also a goal of its own, and never joins
+  `totals`, which hold flat stats (`equipped.atkPct`).
 - **Belt charms** are gear stats only through `iwGearStats(item)`: Gear tab
   scores, alternatives, worn totals. `iwParseGearStats` leaves them out, because
   the XP and gather tools add the worn belt themselves (`iwBeltShowcaseStat`):
-  never feed them the other one. A charm belt's % ATK is the one exception to the
-  rule above: `iwScoreItem` counts it as a share of the character's ATK.
+  never feed them the other one.
 - The game's `combatStats` leave out the belt's 2x Gather, Item Find, XP/task and
   Bonus Craft, so the Gear tab's profile check adds them. Whether they hold a
   Warrior's Belt's resists is **unconfirmed**.
@@ -199,6 +201,8 @@ Rules it depends on:
   says a copy keeps its name and gains random stats. `entry.m` holds one as
   `c4:itemFind:atk`; `finish(row, m)` turns any `m` into stats and refuses rolls
   the game cannot make. The suite pins four stats of the wiki's table.
+  `roll(row, up, wish)` is the one place that makes one: "Best ..." builds take +4 on the
+  stats their goal scores highest, targets and picked cloaks the Upgrades level.
 - `FIGHTS[zone].rec` / `.recDef` are the recommended stats and `FIGHTS[zone + 's']`
   (`el`, `need`) the special enemy's resist; the Atlas title reads them too.
 - `entry.m` is a chosen enchant (`e12`) or plate (`p12`), `build.pot` the
@@ -214,6 +218,9 @@ Rules it depends on:
   or a level change overwrites the player's gear.
 - `clean()` is the trust boundary for storage and `#build=` links: unknown
   slots, wrong-slot items and bad gem tiers are dropped.
+- The armoury opens at the foot of the screen (default) or, with `state.aside`, in
+  the **other** build's column (`berth`, `placeSheet`), from 800px up. There it is
+  a child of `root`, so a new `root` listener must skip it (`fromSheet`).
 - Slots and armoury cards carry `data-iw-hover-item="<id>"`: the shared item
   tooltip on hover and keyboard focus, while the click stays the control's.
   Use it for any control that already has a click; `iwItemRef()` takes the
@@ -232,8 +239,8 @@ Suite AE covers the patches of 2026-11-12 to 2026-12-16 (v8.0; search
 client's whole recipe table (1,441 recipes); do that again after a long gap
 instead of reading patch notes alone, it found two misses the notes hid.
 Rules from that pass:
-- **% ATK replaced crit.** Items: `iwItemAtkPct(item)`, shown but not
-  scored by the Gear tab. Belt charms keep the old key `crit`.
+- **% ATK replaced crit.** Items: `iwItemAtkPct(item)`, scored
+  as a share of ATK (suite AJ). Belt charms keep the old key `crit`.
 - The additive XP group has one extra helper, `iwExtraXpPct(group)`:
   Supercharge (+25), Scholar's Camp (+10), and the belt parts of the imported
   profile. `iwServerGatherBoostPct()` also holds the team
@@ -723,7 +730,7 @@ re-push shows up on the next load.
 
 ## Repo contents
 
-- `index.html` — **the working file**, v9.4.1 (live since 2026-12-31).
+- `index.html` — **the working file**, v9.4.2 (live since 2026-12-31).
   v9.4 adds every gear stat the wiki lists, and Gear Score (suite AJ).
   v9.3 counts the belt's Bonus Craft in every crafting tool (suite AI). v9.2 puts
   both imports side by side on Start (suite S). v9.1 adds Item Find odds to

@@ -113,6 +113,12 @@
   function graftPool(row) {
     return Object.keys(GRAFTS).filter(function (s) { return row.tier >= 1 && (s !== 'goldFind' || row.tier < 24); });
   }
+  /** A cloak upgrade with the first stats of `wish` it can roll: 'c4:atk:def'. */
+  function roll(row, up, wish) {
+    var pool = graftPool(row), stats = wish.filter(function (s) { return pool.indexOf(s) >= 0; }).concat(pool);
+    stats = stats.filter(function (s, i) { return stats.indexOf(s) === i; }).slice(0, up > 2 ? 2 : 1);
+    return up && stats.length ? ['c' + up].concat(stats).join(':') : undefined;
+  }
   /** What a finish gives a piece: [{ stat, value }], or null when the game does
       not allow it. A cloak's is 'c4:itemFind:atk': upgrade, first stat, second. */
   function finish(row, k) {
@@ -228,15 +234,31 @@
     IW_GEAR_GOAL = goal;
     try { return fn(); } finally { IW_GEAR_GOAL = saved; }
   }
+  /** Roughly the Attack the best gear gives at this level, which % Attack is a
+      share of while that gear is still being chosen. shortcut: no set bonuses. */
+  function likelyAtk(level) {
+    var rec = withGoal('attack', iwRecommendSocketGem), gem = rec ? CUT_GEM_EFFECT[rec.tier].value : 0;
+    return SLOT_ORDER.reduce(function (sum, slot) {
+      return sum + (items().bySlot[slot] || []).reduce(function (top, r) {
+        return Math.max(top, wearable(r, level) ? gearStats(r).atk + socketsOf({ id: r.id }, slot) * gem : 0);
+      }, 0);
+    }, ownAtk(level));
+  }
   function goalBuild(goal, level) {
     var b = { name: 'Best ' + GOALS.filter(function (g) { return g[0] === goal; })[0][1], slots: {}, auto: { of: 'goal:' + goal, lv: level, charms: charmMark() } };
-    var lo = iwWithoutCharms(function () { return iwBuildGoalLoadout(level, goal); });
+    var lo = iwWithAttack(likelyAtk(level), function () { return iwWithoutCharms(function () { return iwBuildGoalLoadout(level, goal); }); });
     // Defence has no gem of its own: the engine falls back to Attack gems.
     var gem = withGoal(goal, iwRecommendSocketGem) || withGoal('attack', iwRecommendSocketGem);
     SLOT_ORDER.forEach(function (slot) {
       var row = rowOf(lo.slots[slot] && lo.slots[slot].winner && lo.slots[slot].winner.id);
       if (row) b.slots[slot] = newEntry(row, slot, gem ? gem.tier : 0);
     });
+    var cloak = b.slots.cloak;
+    if (cloak) {   // +4 like the rest of the build, on the stats this goal scores highest
+      var row = rowOf(cloak.id), worth = {};
+      graftPool(row).forEach(function (s) { var t = zero(); t[s] = graft(row, s, 4); worth[s] = withGoal(goal, function () { return iwGoalScore(t); }); });
+      cloak.m = roll(row, 4, Object.keys(worth).sort(function (a, c) { return worth[c] - worth[a]; }));
+    }
     b.slots = withCharms(b.slots, goal, level);
     return b;
   }
@@ -295,12 +317,16 @@
       el: ['fire', 'frost', 'lightning'][(zone - 18) % 3], need: zone < 21 ? 30 : zone < 24 ? 60 : 60 + 15 * Math.ceil((zone - 23) / 3)
     }, foe);
   });
+  /** The Attack that is not gear: the level's own and the village buildings'. */
+  function ownAtk(lv) { return 3 + Math.floor(1.55 * lv) + (window.iwVillageStats().atk || 0); }
+  /** What pct % Attack adds to a build with totals t: its share of all the Attack. */
+  function atkShare(t, pct, lv) { return (ownAtk(lv) + t.atk) * pct / 100; }
   /** A build's totals plus the level's own stats and the village buildings, as
       the game adds them. % Attack multiplies all of it. Guild buildings give no
       fight stat. */
   function fighter(build, t, lv) {
     var w = rowOf(build.slots.weapon && build.slots.weapon.id), v = window.iwVillageStats();
-    return { atk: Math.round((3 + Math.floor(1.55 * lv) + t.atk + (v.atk || 0)) * (1 + t.atkPct / 100)), def: Math.round(2 + Math.floor(.7 * lv) + t.def + (v.def || 0)),
+    return { atk: Math.round(ownAtk(lv) + t.atk + atkShare(t, t.atkPct, lv)), def: Math.round(2 + Math.floor(.7 * lv) + t.def + (v.def || 0)),
       hp: 34 + 7 * lv + t.hp, weapon: Number(w && w.atk) || 0, fire: t.fire, frost: t.frost, lightning: t.lightning };
   }
   /** Damage → chance for one swing: round(base + 0..5), dodge, double on a crit. */
@@ -365,14 +391,17 @@
       the best mix is not proven. Replace with a solver if a better build turns up. */
   function optimise(want, lv, plus, addMods, pot) {
     // A rare stat joins the search only when it is asked for.
-    var KEYS = STATS.map(function (s) { return s[0]; }).filter(function (k) { return !rare(k) || want[k].min || want[k].w; }), PCT = KEYS.indexOf('atkPct'), ATK = KEYS.indexOf('atk'), base = 3 + Math.floor(1.55 * lv) + (window.iwVillageStats().atk || 0);
+    var KEYS = STATS.map(function (s) { return s[0]; }).filter(function (k) { return !rare(k) || want[k].min || want[k].w; }), PCT = KEYS.indexOf('atkPct'), ATK = KEYS.indexOf('atk'), base = ownAtk(lv);
     var min = KEYS.map(function (k) { return want[k] ? want[k].min : 0; }), weight = KEYS.map(function (k) { return want[k] ? want[k].w : 0; });
     var tier = Math.max(iwGemSuggestCap(), maxTierForLevel(lv)), modTier = maxTierForLevel(lv);
     function vec(o) { return KEYS.map(function (k) { return Number(o[k]) || 0; }); }
 
     var pool = SLOT_ORDER.map(function (slot) {
       return families(slot, plus, function (r) { return wearable(r, lv) && iwGearRecommendable(r); }).map(function (r) {
-        return { row: r, v: vec(itemStats(r)), n: socketsOf({ id: r.id }, slot), sets: setsOf(r) };
+        var up = !plus || slot !== 'cloak' ? [] : graftPool(r).map(function (s) {
+          return { i: KEYS.indexOf(s), k: s, value: graft(r, s, plus), second: graft(r, s, plus === 3 ? 1 : plus) };
+        });
+        return { row: r, v: vec(itemStats(r)), n: socketsOf({ id: r.id }, slot), sets: setsOf(r), up: up };
       });
     });
     // A slider compares like with like: each stat as a share of the most gear can hold.
@@ -380,16 +409,18 @@
       return held(KEYS[i], pool.reduce(function (n, list) { return n + list.reduce(function (m, c) { return Math.max(m, c.v[i]); }, 0); }, 0)) || 1;
     });
     function rest(v) { return v.reduce(function (n, x, i) { return n + x / norm[i]; }, 0); }
+    /** A total as it counts: held at its cap, Attack with its % share. */
+    function full(i, x, pct) { x = held(KEYS[i], x); return i === ATK ? x + (base + x) * pct / 100 : x; }
     function worth(i, x, pct) {
       if (i === PCT) return 0;
-      x = held(KEYS[i], x);
-      var gap = Math.max(0, min[i] - .5 - x), full = i === ATK ? x + (base + x) * pct / 100 : x;   // .5: totals are shown rounded
-      return (weight[i] + 1e-4) * full / norm[i] - (gap ? 1000 * gap / min[i] : 0);
+      x = full(i, x, pct);
+      var gap = Math.max(0, min[i] - .5 - x);   // .5: totals are shown rounded
+      return (weight[i] + 1e-4) * x / norm[i] - (gap ? 1000 * gap / min[i] : 0);
     }
 
     // Forget sets that give nothing asked for, then drop every piece another
     // beats at all that was.
-    var asked = KEYS.map(function (_, i) { return i; }).filter(function (i) { return min[i] || weight[i] || (i === PCT && weight[ATK]); });
+    var asked = KEYS.map(function (_, i) { return i; }).filter(function (i) { return min[i] || weight[i] || (i === PCT && (min[ATK] || weight[ATK])); });
     var useful = {};
     function helps(row, id) {
       if (!(id in useful)) useful[id] = setsAt(row, SLOT_ORDER.length).some(function (s) {
@@ -401,7 +432,9 @@
     pool = pool.map(function (list) {
       list.forEach(function (c) { c.rest = rest(c.v); c.sets = c.sets.filter(function (id) { return helps(c.row, id); }); });
       function beats(a, b) {
-        return a.n >= b.n && a.rest >= b.rest && asked.every(function (i) { return a.v[i] >= b.v[i]; }) && b.sets.every(function (s) { return a.sets.indexOf(s) >= 0; });
+        return a.n >= b.n && a.rest >= b.rest && b.up.every(function (u) {
+          return asked.indexOf(u.i) < 0 || a.up.some(function (o) { return o.i === u.i && o.value >= u.value; });
+        }) && asked.every(function (i) { return a.v[i] >= b.v[i]; }) && b.sets.every(function (s) { return a.sets.indexOf(s) >= 0; });
       }
       return list.reduce(function (kept, c) {
         if (kept.some(function (k) { return beats(k, c); })) return kept;
@@ -450,6 +483,9 @@
         sockets += c.n;
         var m = take(mods[s]);
         if (m) fitted[SLOT_ORDER[s]] = m.k;
+        if (!c.up.length) return;
+        var one = take(c.up), two = one && plus > 2 && take(c.up.filter(function (u) { return u !== one; }).map(function (u) { return { i: u.i, k: u.k, value: u.second }; }));
+        fitted.cloak = roll(c.row, plus, [one, two].filter(Boolean).map(function (u) { return u.k; }));
       });
       while (sockets-- > 0) used.push((take(gems) || { k: 0 }).k);
       var score = t.reduce(function (n, x, i) { return n + worth(i, x, t[PCT]); }, 0);
@@ -531,7 +567,7 @@
       e.g = e.g.map(function () { return end.gems.shift(); });
       if (end.mods[slot]) e.m = end.mods[slot];
     });
-    return { build: build, short: KEYS.filter(function (k, i) { return min[i] && Math.round(held(k, end.t[i])) < min[i]; }) };
+    return { build: build, short: KEYS.filter(function (k, i) { return min[i] && Math.round(full(i, end.t[i], end.t[PCT])) < min[i]; }) };
   }
 
   // ── Trust boundary: storage and share links ───────────────────────
@@ -596,13 +632,15 @@
       saved: (Array.isArray(raw.saved) ? raw.saved : []).slice(0, 30).map(clean),
       live: !!raw.live, mods: raw.mods !== false, level: Number(raw.level) || 0,
       stat: STAT_LABEL[raw.stat] ? raw.stat : 'atk', plus: raw.plus >= 0 && raw.plus <= 4 ? Number(raw.plus) : 4,
-      wear: raw.wear !== false, aside: !!raw.aside, aim: raw.aim === 'a' ? 'a' : 'b', v: 2, fight: FIGHTS[raw.fight] ? raw.fight : '', want: cleanWant(raw.want)
+      wear: raw.wear !== false, aside: !!raw.aside, aim: raw.aim === 'a' ? 'a' : 'b', v: 3, fight: FIGHTS[raw.fight] ? raw.fight : '', want: cleanWant(raw.want)
     };
     // Before v2 a "Best ..." build did not record that the lab chose it.
-    if (raw.v !== 2) ['a', 'b'].forEach(function (k) {
+    if (!(raw.v >= 2)) ['a', 'b'].forEach(function (k) {
       var b = state[k], g = b && GOALS.filter(function (g) { return b.name === 'Best ' + g[1]; })[0];
       if (g && !state.saved.some(function (s) { return s.name === b.name; })) b.auto = { of: 'goal:' + g[0], lv: 1 };
     });
+    // Before v3 the lab's own builds had plain cloaks: rebuild them once.
+    if (!(raw.v >= 3)) ['a', 'b'].forEach(function (k) { if (state[k] && state[k].auto) state[k].auto.lv = 0; });
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
   function level() { return state.level || Number(appState.combatLevel) || 100; }
@@ -740,12 +778,13 @@
       var e = b.slots[slot], o = other.slots[slot], n = e ? socketsOf(e, slot) : 0, pips = '';
       for (var i = 0; i < n; i++) pips += '<i' + (e.g[i] ? ' data-gem="' + CUT_GEM_EFFECT[e.g[i]].stat + '"' : '') + '></i>';
       var same = (e && e.id) === (o && o.id);
-      var on = open && open.side === side && open.slot === slot;
+      var on = open && open.side === side && open.slot === slot, up = slot === 'cloak' && e && e.m;
+      var name = e && e.n + (up ? '+' + up[1] : '');   // a cloak's own name never shows its upgrade
       return '<button type="button" class="bl-slot' + (e ? '' : ' is-empty') + (same ? '' : ' is-diff') + (on ? ' is-open' : '') +
         '" data-slot="' + slot + '"' + (e ? tip(e.id, e.n) : ' title="Empty ' + SLOT_META[slot].label.toLowerCase() + ' slot"') +
-        ' aria-label="' + esc(sideName(side) + ', ' + SLOT_META[slot].label + ': ' + (e ? e.n : 'empty')) + '">' +
-        (e ? icon(e.n, slot) : '<span class="bl-ghost" aria-hidden="true">' + SLOT_META[slot].icon + '</span>') +
-        '<span class="bl-pips" aria-hidden="true">' + pips + '</span>' + (e && e.m ? '<span class="bl-mod" aria-hidden="true">✦</span>' : '') + '</button>';
+        ' aria-label="' + esc(sideName(side) + ', ' + SLOT_META[slot].label + ': ' + (name || 'empty')) + '">' +
+        (e ? icon(name, slot) : '<span class="bl-ghost" aria-hidden="true">' + SLOT_META[slot].icon + '</span>') +
+        '<span class="bl-pips" aria-hidden="true">' + pips + '</span>' + (e && e.m && !up ? '<span class="bl-mod" aria-hidden="true">✦</span>' : '') + '</button>';
     }).join('');
     var fav = $('[data-bl-do="fav"]', host), on = favAt(b) >= 0;
     fav.textContent = (on ? '★' : '☆') + ' Favourite';
@@ -836,7 +875,8 @@
   function paintDuel(trial) {
     var ev = {};
     ['a', 'b'].forEach(function (k) { ev[k] = evaluate(trial && trial.side === k ? trial.build : state[k], state.live); });
-    var A = ev.a.totals, B = ev.b.totals;
+    ['a', 'b'].forEach(function (k) { var t = ev[k].totals; ev[k].shown = Object.assign({}, t, { atk: t.atk + atkShare(t, t.atkPct, level()) }); });
+    var A = ev.a.shown, B = ev.b.shown;
     $('.bl-duel', root).classList.toggle('is-trial', !!trial);
     $('.bl-verdict', root).innerHTML = verdict(A, B);
     if (sheet) $('.bl-sheet-verdict', sheet).innerHTML = verdict(A, B);   // phones: the shelf covers the duel
@@ -860,7 +900,7 @@
       }).join('') || '<span class="bl-set is-none">No set bonus</span>';
     });
     paintFight(ev, trial);
-    paintTarget(ev[state.aim].totals);
+    paintTarget(ev[state.aim].shown);
     var raid = window.iwRaidGuide;
     $('.bl-bosses', root).innerHTML = raid.order.map(function (key) {
       var g = raid.guides[key], need = raid.gearResist(g).wardUp, lvl = level() >= g.combat;
@@ -887,7 +927,10 @@
     if (open) paintSheet();
   }
 
-  // ── The armoury: gear along the foot of the screen, or down its side ─
+  // ── The armoury: gear along the foot of the screen, or in the other build's column ─
+  var ROOMY = window.matchMedia('(min-width: 800px)');   // narrower, the three columns do not fit
+  /** The side whose column the armoury for `side` takes over, or '' for the foot of the screen. */
+  function berth(side, aside, roomy) { return aside && roomy ? (side === 'a' ? 'b' : 'a') : ''; }
   function withPiece(build, slot, row) {
     var b = Object.assign({}, build, { slots: Object.assign({}, build.slots) });
     if (!row) { delete b.slots[slot]; return b; }
@@ -897,7 +940,8 @@
     SLOT_ORDER.forEach(function (k) { if (b.slots[k]) b.slots[k].g.forEach(function (g) { gem = gem || g; }); });
     var e = newEntry(row, slot, gem);
     if (old) e.g = e.g.map(function (g, i) { return i < old.g.length ? old.g[i] : g; });
-    if (old && finish(row, old.m)) e.m = old.m;
+    if (slot === 'cloak') e.m = roll(row, state.plus, ((old && old.m) || '').split(':').slice(1).concat(state.stat));
+    else if (old && finish(row, old.m)) e.m = old.m;
     b.slots[slot] = e;
     return b;
   }
@@ -915,11 +959,13 @@
     });
     return Object.keys(fam).map(function (b) { return fam[b].row; });
   }
+  /** What a piece gives the open build in one stat; its % Attack counts as Attack. */
+  function gives(row, k, t) { var s = itemStats(row); return s[k] + (k === 'atk' ? atkShare(t, s.atkPct, level()) : 0); }
   function shelf() {
-    var q = $('[data-bl="q"]', sheet).value.trim().toLowerCase(), k = state.stat, lv = level();
+    var t = evaluate(state[open.side], state.live).totals, q = $('[data-bl="q"]', sheet).value.trim().toLowerCase(), k = state.stat, lv = level();
     return families(open.slot, state.plus, function (r) {
       return (!q || r.name.toLowerCase().indexOf(q) >= 0) && (state.wear ? wearable(r, lv) : iwRaidItemReleased(r));
-    }).map(function (r) { var s = itemStats(r); return { row: r, v: s[k], c: s.atk + s.def }; })
+    }).map(function (r) { var s = itemStats(r); return { row: r, v: gives(r, k, t), c: s.atk + s.def }; })
       .sort(function (a, b) { return b.v - a.v || b.c - a.c || (b.row.tier || 0) - (a.row.tier || 0); });
   }
 
@@ -930,16 +976,15 @@
     sheet.setAttribute('aria-label', 'Armoury');
     sheet.innerHTML =
       '<div class="bl-sheet-head"><h3 tabindex="-1"></h3><div class="bl-gems"></div><span class="bl-gap"></span>' +
-        '<button type="button" data-bl-do="remove">Remove</button>' +
+        '<button type="button" data-bl-do="remove">Remove</button><button type="button" data-bl-do="dock"></button>' +
         '<button type="button" data-bl-do="close" aria-label="Close the armoury">✕</button></div>' +
       '<p class="bl-sheet-verdict"></p>' +
       '<div class="bl-filters"><input type="search" data-bl="q" placeholder="Find a piece" aria-label="Find a piece">' +
         '<label>Sort by <select data-bl="stat">' + STATS.map(function (s) { return '<option value="' + s[0] + '">' + s[1] + '</option>'; }).join('') + '</select></label>' +
         '<label>Upgrades <select data-bl="plus">' + PLUS_OPTIONS + '</select></label>' +
         '<label class="bl-check"><input type="checkbox" data-bl="wear"> Only what I can wear</label>' +
-        '<span class="bl-gap"></span><button type="button" data-bl-do="dock"></button></div>' +
+      '</div>' +
       '<div class="bl-shelf"></div>';
-    document.body.appendChild(sheet);   // body, so no animated ancestor can trap it
     sheet.addEventListener('click', onClick);
     sheet.addEventListener('change', onChange);
     sheet.addEventListener('input', function (e) { if (e.target.dataset.bl === 'q') paintShelf(); });
@@ -959,7 +1004,7 @@
 
   function paintShelf() {
     var LIMIT = 60, list = shelf(), k = state.stat, cur = state[open.side].slots[open.slot];
-    var row = rowOf(cur && cur.id), now = row ? itemStats(row)[k] : 0;
+    var row = rowOf(cur && cur.id), now = row ? gives(row, k, evaluate(state[open.side], state.live).totals) : 0;
     $('.bl-shelf', sheet).innerHTML = list.slice(0, LIMIT).map(function (c) {
       var d = shown(shown(c.v, k) - shown(now, k), k), mine = cur && cur.id === c.row.id;
       return '<button type="button" class="bl-card' + (mine ? ' is-on' : '') + '" data-id="' + esc(c.row.id) + '"' + tip(c.row.id, c.row.name) + '>' + icon(c.row.name, open.slot) +
@@ -980,14 +1025,30 @@
     }
     return '<label class="bl-pick">Cloak upgrade <select data-bl-graft><option value="">' + (e.x ? 'As imported' : 'None') + '</option>' + [1, 2, 3, 4].map(function (n) {
       return '<option value="c' + n + '"' + (n === up ? ' selected' : '') + '>+' + n + '</option>'; }).join('') + '</select></label>' +
-      (up ? pick(0) : '') + (up > 2 ? pick(1) : '');
+      (up ? pick(0) : '') + (up > 2 ? pick(1) : '') + (up ? '<small>These are examples: the game rolls them at random. Set yours.</small>' : '');
   }
+
+  function placeSheet() {
+    var to = berth(open.side, state.aside, ROOMY.matches);
+    // body at the foot, so no animated ancestor can trap it
+    var home = to ? $('[data-bl-side="' + to + '"]', root) : document.body;
+    if (sheet.parentNode !== home) home.appendChild(sheet);
+    document.body.classList.toggle('bl-sheet-open', !to);
+    $('[data-bl-do="dock"]', sheet).textContent = to ? 'Move to bottom' : 'Move beside build';
+    return to;
+  }
+  /** Keep both the slot being changed and the armoury in view. */
+  function reveal() {
+    var how = calm() ? 'auto' : 'smooth';
+    if (sheet.parentNode !== document.body) return sheet.scrollIntoView({ block: 'nearest', behavior: how });
+    var under = slotEl(open.side, open.slot).getBoundingClientRect().bottom + 16 - (innerHeight - sheet.offsetHeight - (parseFloat(getComputedStyle(sheet).bottom) || 0));
+    if (under > 0) window.scrollBy({ top: under, behavior: how });
+  }
+  ROOMY.addEventListener('change', function () { if (open) placeSheet(); });
 
   function paintSheet() {
     var e = state[open.side].slots[open.slot], n = e ? socketsOf(e, open.slot) : 0;
     sheet.dataset.side = open.side;
-    document.body.classList.toggle('bl-sheet-aside', state.aside);
-    $('[data-bl-do="dock"]', sheet).textContent = state.aside ? 'Move to bottom' : 'Move to side';
     $('h3', sheet).innerHTML = '<span class="bl-badge" aria-hidden="true">' + open.side.toUpperCase() + '</span>' +
       SLOT_META[open.slot].label + (e ? ' <small>' + iwItemRefIfKnown(e.n) + '</small>' : '');
     var gems = '';
@@ -1019,13 +1080,11 @@
     open = { side: side, slot: slot };
     $('[data-bl="q"]', sheet).value = '';
     sheet.hidden = false;
-    document.body.classList.add('bl-sheet-open');
+    placeSheet();
     paintSheet(); paintSide('a'); paintSide('b'); paintDuel();
-    $('.bl-shelf', sheet).scrollLeft = 0;
+    $('.bl-shelf', sheet).scrollTo(0, 0);
     $('h3', sheet).focus({ preventScroll: true });
-    // Keep the slot being changed in view above the shelf.
-    var under = slotEl(side, slot).getBoundingClientRect().bottom + 16 - (innerHeight - sheet.offsetHeight - (parseFloat(getComputedStyle(sheet).bottom) || 0));
-    if (under > 0 && getComputedStyle(sheet).left === '0px') window.scrollBy({ top: under, behavior: calm() ? 'auto' : 'smooth' });
+    reveal();
   }
   function closeSheet(refocus) {
     if (!open) return;
@@ -1058,6 +1117,7 @@
   }
   function spark(el, side) {
     var r = el.getBoundingClientRect();
+    if (!r.width) return;   // hidden behind the armoury
     el.classList.add('is-struck');
     setTimeout(function () { el.classList.remove('is-struck'); }, 700);
     for (var i = 0; i < 12; i++) {
@@ -1118,7 +1178,7 @@
       state.saved = [clean(b)].concat(rest);
       save(); paint(); toast('Added to favourites. Load it from the “Gear from” menu of either build.');
     },
-    dock: function () { state.aside = !state.aside; save(); paintSheet(); },
+    dock: function (el) { state.aside = !state.aside; save(); placeSheet(); reveal(); el.focus({ preventScroll: true }); },   // moving it drops the focus
     share: function () {
       var url = location.origin + location.pathname + SHARE + encode(state.b);
       navigator.clipboard.writeText(url).then(function () { toast('Link copied. Anyone who opens it sees Build B.'); },
@@ -1142,7 +1202,10 @@
     }
   };
 
+  /** Beside a build the armoury sits inside `root`, and its own listeners have already run. */
+  function fromSheet(e) { return e.currentTarget === root && e.composedPath().indexOf(sheet) >= 0; }
   function onClick(e) {
+    if (fromSheet(e)) return;
     var act = e.target.closest('[data-bl-do]'), card = e.target.closest('.bl-card'),
         slot = e.target.closest('.bl-slot'), boss = e.target.closest('[data-bl-boss]');
     if (act) return DO[act.dataset.blDo](act);
@@ -1166,6 +1229,7 @@
     }
   }
   function onChange(e) {
+    if (fromSheet(e)) return;
     var el = e.target, k = el.dataset.bl;
     if (el.dataset.blSource) return source(el.dataset.blSource, el.value);
     if (el.dataset.blGem) {
@@ -1174,10 +1238,8 @@
     }
     if (el.dataset.blGraft !== undefined) {
       commit(function () {
-        var e = Object.assign({}, state[open.side].slots[open.slot]), pool = graftPool(rowOf(e.id));
-        var v = $$('[data-bl-graft]', sheet).map(function (s) { return s.value; }), first = v[1] || (pool.indexOf(state.stat) >= 0 ? state.stat : pool[0]);
-        var second = v[2] || pool.filter(function (s) { return s !== first; })[0];
-        if (v[0]) e.m = [v[0], first].concat(v[0] > 'c2' ? second : []).join(':'); else delete e.m;
+        var e = Object.assign({}, state[open.side].slots[open.slot]), v = $$('[data-bl-graft]', sheet).map(function (s) { return s.value; });
+        if (v[0]) e.m = roll(rowOf(e.id), Number(v[0].slice(1)), v.slice(1).concat(state.stat)); else delete e.m;
         state[open.side].slots[open.slot] = e;
         touched(open.side);
       });
@@ -1448,7 +1510,26 @@
       same('a cloak upgrade survives a share link', evaluate(decode(encode(up4)), false).totals, got4);
       ok('rolls the game cannot make are dropped', ['c4:atk', 'c4:atk:atk', 'c2:atk:def', 'c5:atk:def', 'c1:poison', 'c1:constructor', 'e9'].every(function (m) { return !cloak(tiers[20].id, m).slots.cloak.m; }));
       ok('no Gold Find roll from Tier 24', !cloak(tiers[24].id, 'c1:goldFind').slots.cloak.m && !!cloak(tiers[23].id, 'c1:goldFind').slots.cloak.m &&
-        !withPiece(cloak(tiers[23].id, 'c1:goldFind'), 'cloak', tiers[24]).slots.cloak.m);
+        !/goldFind/.test(roll(tiers[24], 4, ['goldFind'])));
+      var bestCloak = best.slots.cloak, rowC = rowOf(bestCloak.id), bare = clean(best), wishC = cleanWant();
+      delete bare.slots.cloak.m;
+      ok('Best Attack upgrades its cloak to +4, Attack first', /^c4:atk:/.test(bestCloak.m) &&
+        evaluate(best, false).totals.atk - evaluate(bare, false).totals.atk === graft(rowC, 'atk', 4));
+      ok('Best Frost Resist rolls Frost', /^c4:frost:/.test(goalBuild('frost', 62).slots.cloak.m));
+      wishC.frost.min = 30;
+      [4, 3, 1].forEach(function (n) {
+        var b = optimise(wishC, 62, n, false).build, m = b.slots.cloak.m;
+        ok('a target cloak is +' + n + ', first on a stat it asked for', m && m.indexOf('c' + n + ':') === 0 && /^(atk|frost)$/.test(m.split(':')[1]) && !!clean(b).slots.cloak.m);
+      });
+      ok('a target at +0 leaves the cloak plain', !optimise(wishC, 62, 0, false).build.slots.cloak.m);
+      var heldC = state;
+      try {
+        state = { plus: 4, stat: 'itemFind' };
+        ok('a picked cloak starts at the Upgrades level, on the sorted stat', withPiece(empty('x'), 'cloak', tiers[20]).slots.cloak.m === 'c4:itemFind:atk');
+        ok('another cloak keeps the chosen stats', withPiece(cloak(tiers[20].id, 'c4:def:frost'), 'cloak', tiers[21]).slots.cloak.m === 'c4:def:frost');
+        state = { plus: 0, stat: 'atk' };
+        ok('+0 picks a plain cloak', !withPiece(empty('x'), 'cloak', tiers[20]).slots.cloak.m);
+      } finally { state = heldC; }
       var hung = loadoutBuild({ name: 'x', equipped: { cloak: { key: tiers[20].id, name: tiers[20].name, cloakUpgradeTier: 4, cloakUpgradeLine: '+48 ATK (upgrade)', cloakUpgradeLine2: '+10 Frost Resist (upgrade)' } } });
       ok('a loadout keeps its cloak\'s upgrade', hung.slots.cloak.x && hung.slots.cloak.x.atk === 48 && hung.slots.cloak.x.frost === 10);
       var live = evaluate(worn, true).totals.gather, redone = clean(worn);
@@ -1528,6 +1609,13 @@
       function hit(b) { return fighter(b, evaluate(b, false).totals, 62).atk; }
       var wish = cleanWant(), pure = optimise(wish, 62, 4, false).build;
       ok('target Attack ' + hit(pure) + ' reaches the goal build\'s ' + hit(best), hit(pure) >= hit(best));
+      ok('Best Attack wears % Attack gear', evaluate(goalBuild('attack', 85), false).totals.atkPct > 0);
+      wish.atk.min = 100;
+      wish.atk.w = 0;
+      var hundred = optimise(wish, 62, 4, false), ht = evaluate(hundred.build, false).totals;
+      ok('a minimum Attack counts the % share', !hundred.short.length && Math.round(ht.atk + atkShare(ht, ht.atkPct, 62)) >= 100);
+      ok('3% of 300 Attack is 9', Math.abs(atkShare({ atk: 300 - ownAtk(62) }, 3, 62) - 9) < 1e-9);
+      wish = cleanWant();
       wish.frost.min = 60;
       var safe = optimise(wish, 62, 4, false);
       ok('60 Frost Resist held', !safe.short.length && shown(evaluate(safe.build, false).totals.frost) >= 60 && evaluate(pure, false).totals.frost < 60);
@@ -1595,6 +1683,8 @@
       ok('the live gem became a lab gem', worn.slots.chest.g[0] === 11);
       ok('known gear carries the standard tooltip', /data-iw-hover-item="bloodstone_helm_plus_4"/.test(tip('bloodstone_helm_plus_4', 'Bloodstone Helm+4')));
       ok('unknown gear falls back to its name', tip('', '__lab_"x') === ' title="__lab_&quot;x"');
+      ok('beside a build, the armoury takes the other build\'s column; a narrow screen keeps it at the foot',
+        [berth('a', true, true), berth('b', true, true), berth('a', false, true), berth('b', true, false)].join() === 'b,a,,');
       ok('tab and hook exist', !!$('#tab-build-lab #bl-root') && $$('[data-tab="build-lab"]').length === 2);
     } catch (e) { fail.push('suite threw: ' + (e && e.message ? e.message : String(e))); }
     finally { window.IWProfile = keep; }
