@@ -100,6 +100,18 @@ test('Training Yard expands only missing Parts into raw requirements', () => {
   });
 });
 
+test('Bonus Build applies to missing Parts after stock, rounding each tier once', () => {
+  const plan = planner.requirements([1], {'parts:1': 50, 'wood:1': 0, 'ore:1': 0},
+    {...VALID_TIMING, bonusBuild: 50});
+  assert.equal(plan.craftCount, 100);
+  assert.equal(byId(plan.rawRows, 'wood:1').required, 300);
+  assert.equal(byId(plan.rawRows, 'ore:1').required, 150);
+  assert.equal(plan.times.parts, 2000);
+  const multi = planner.requirements([2, 3], {'parts:1': 1, 'parts:2': 0, 'parts:3': 0},
+    {...VALID_TIMING, bonusBuild: 50});
+  assert.equal(multi.craftCount, 6 + 7 + 7);
+});
+
 test('zero stock is known while blank, negative and NaN stock are unknown', () => {
   const knownZero = planner.requirements([1], {
     'parts:1': 0, 'wood:1': 0, 'ore:1': 0
@@ -154,9 +166,9 @@ test('lower-tier Parts share stock across buildings and use their own tier recip
   assert.deepEqual(
     result.rawRows.map(row => [row.id, row.required]),
     [
-      ['wood:2', 45], ['ore:2', 27],
+      ['wood:2', 25], ['ore:2', 17],
       ['wood:1', 10], ['ore:1', 5],
-      ['wood:3', 68], ['ore:3', 39]
+      ['wood:3', 28], ['ore:3', 19]
     ]
   );
   assert.equal(result.craftCount, 25);

@@ -7,8 +7,10 @@ Open **Skill Tools → Construction Planner**. Work Orders remains a standalone 
 1. Choose housing or follow toolkit settings. Enter Construction, Woodcutting and Mining levels before village bonuses; imported base and equipment values are used when available. Explicit overrides remain local to this planner.
 2. Record buildings already installed in your game under **Edit current village**. This manual record is separate from the Gear panel's hypothetical add-on selection.
 3. Select a village slot, browse or filter buildings, and add a local plan. Replacements show current-to-future bonuses and a refund preview. Future bonuses never grant eligibility for their own build.
-4. Enter owned materials. Blank means unknown. Owned Parts reduce crafting first; their ingredients are not charged again. Timber and ore stock is deducted once from the combined crafting and Assembly bill.
+4. Enter the combined Bonus Build percentage, including applicable Bonus Craft. Enter owned materials. Blank means unknown. Owned Parts reduce crafting first; their ingredients are not charged again. Timber and ore stock is deducted once from the combined crafting and Assembly bill.
 5. Select **Whole village plan** to share inventory across planned buildings. Review gathering locations, missing Parts and estimated continuous action time. Copy the material plan if useful.
+
+Each Part craft uses two logs and one ore. For Assembly, only the raw inputs moved out of the old Parts recipe receive the Bonus Build discount. Expected Part crafts round up once per tier after subtracting stock. The undiscounted Tier 20 plan needs 332,760 raw materials across all tiers.
 
 Housing provides one slot per tier, capped at five. Duplicate types are blocked. Lowering housing retains inactive assignments but excludes them from bonuses and the production bill. Planning and clearing a plan never change the game account.
 

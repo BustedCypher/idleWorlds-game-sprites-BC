@@ -98,9 +98,11 @@
     function requirements(tiers, inventory, timing) {
       var selected = Array.isArray(tiers) ? tiers.filter(validTier) : [];
       var assemblyMap = new Map();
+      var bonus = Math.min(100, Math.max(0, Number(timing && timing.bonusBuild) || 0));
+      function partCrafts(count) { return Math.ceil(count / (1 + bonus / 100) - 1e-9); }
 
       selected.forEach(function (tier) {
-        var building = adapter.building(tier);
+        var building = adapter.building(tier, bonus);
         if (!building || !Array.isArray(building.inputs)) return;
         building.inputs.forEach(function (input) {
           if (!input || !validTier(input.tier) ||
@@ -125,14 +127,14 @@
         var craftUpperBound = row.missing === null ? row.upperBound : row.missing;
         if (craftUpperBound <= 0) return;
         var provisional = row.missing === null;
-        addAmount(rawMap, 'wood', row.tier, adapter.woodName(row.tier), craftUpperBound * 2 * row.tier, provisional);
-        addAmount(rawMap, 'ore', row.tier, adapter.oreName(row.tier), craftUpperBound * row.tier, provisional);
+        addAmount(rawMap, 'wood', row.tier, adapter.woodName(row.tier), partCrafts(craftUpperBound) * 2, provisional);
+        addAmount(rawMap, 'ore', row.tier, adapter.oreName(row.tier), partCrafts(craftUpperBound), provisional);
       });
 
       var rawRows = finishRows(rawMap, inventory, unknownSet);
       var completeInventory = unknownSet.size === 0 && rawRows.every(function (row) { return !row.provisional; });
       var craftCount = partsRows.every(function (row) { return row.missing !== null; })
-        ? partsRows.reduce(function (sum, row) { return sum + row.missing; }, 0)
+        ? partsRows.reduce(function (sum, row) { return sum + partCrafts(row.missing); }, 0)
         : null;
       var gatherYield = timing ? positiveNumber(timing.gatherYield) : null;
 
