@@ -277,7 +277,9 @@ Suite Z covers the server-wide 2x Gather boost row in Your bonuses (game patch
 top of the gear's, read through `iwServerGatherBoostPct()` by every gather
 path, and applied even with no gear gather. Tools that show one figure (Work
 Orders, Jewelry Calc) take gear plus all of it from `iwWithGatherBoosts(gear)`
-(v9.3, pinned in suite AB). Camp boxes stay manual.
+(v9.3, pinned in suite AB). Since v9.3.1 the Housing Planner gets the same sum as its
+`gatherBoost` option, for the whole plan (Curtis, 2026-12-31; suite S). Camp
+boxes stay manual.
 
 Suite Y covers the Guild Hall XP bonus (game patches 11-02.199/.200; search
 `SUITE Y — GUILD HALL`). The game's client gives a skill `2 × guild_hall +
@@ -667,7 +669,7 @@ re-push shows up on the next load.
 
 ## Repo contents
 
-- `index.html` — **the working file**, v9.3 (v9.2 is live since 2026-12-31).
+- `index.html` — **the working file**, v9.3.1 (live since 2026-12-31).
   v9.3 counts the belt's Bonus Craft in every crafting tool (suite AI). v9.2 puts
   both imports side by side on Start (suite S). v9.1 adds Item Find odds to
   the Atlas, item tooltips, favourites, a side armoury and level-following

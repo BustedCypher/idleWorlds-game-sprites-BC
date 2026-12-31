@@ -3,7 +3,7 @@
 <html lang="en" data-theme="sapphire"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>IdleWorlds Toolkit v9.3</title>
+<title>IdleWorlds Toolkit v9.3.1</title>
 <meta name="description" content="Plan levels, gear, builds, work orders and raids for IdleWorlds. Free, fan-made, and filled in from your character.">
 <meta name="theme-color" content="#090C12">
 <link rel="icon" type="image/png" href="./assets/app/icon-192.png">
@@ -23,6 +23,9 @@
        CSV) and World Atlas (34 zones). All in assets/world.js + .css. Suite AH.
      - Fixed: a page switch scrolled the title under the top bar. Suite W no
        longer fails when a character is imported. -->
+<!-- v9.3.1 (31 December 2026):
+     - The Housing Planner counts the whole 2x Gather too (gatherBoost), for
+       the whole plan, and replans when a boost box changed. Suite S. -->
 <!-- v9.3 Bonus Craft from the belt (31 December 2026):
      - The profile's beltShowcase.craftNumbers (one figure per crafting skill,
        never part of combatStats) now reaches every tool that makes things:
@@ -10783,7 +10786,7 @@
     <div data-ui=brandname class="brandname">IdleWorlds <em>Toolkit</em></div>
     <div data-ui=brandsub class="brandsub">Fan-made companion</div>
   </div>
-  <span data-ui=ver-pill class="ver-pill">v9.3</span>
+  <span data-ui=ver-pill class="ver-pill">v9.3.1</span>
   <div data-ui=appbar-spacer class="appbar-spacer"></div>
   <button type="button" class="qs-open" onclick="iwQuickSearch()" aria-label="Search tools, bosses and items" aria-keyshortcuts="Control+K">🔍 <span>Search everything</span><kbd>Ctrl K</kbd></button>
   <!-- Back to the game, below 1060px only: the rail's own button carries it
@@ -41137,7 +41140,7 @@ var ALCHEMY_BOARD_RATE = 2.0125; // 1.4 × 1.15 × 1.25
   // that already do, so the list never fills with XP-only swaps.
   function upgradeLoadout(role, pieces, addons, lv, gfCap, ownedSet, source) {
     source = sourceRule(source);
-    var ck = upgradeKey(role, pieces, lv, source, ownedSet);
+    var ck = upgradeKey(role, pieces, lv, source, ownedSet) + '|' + addons.reduce(function (n, a) { return n + (a.st.dg || 0); }, 0);
     if (upgradeCache[ck]) return upgradeCache[ck];
     var stat = roleStat(role), cur = Object.assign({}, pieces);
     var score = roleScore(role, aggregate(cur, addons), lv, gfCap);
@@ -41252,6 +41255,9 @@ var ALCHEMY_BOARD_RATE = 2.0125; // 1.4 × 1.15 × 1.25
       roles.goldfind = gfLo.pieces; loSource.goldfind = gfLo.name;
     }
     var fallback = (!pj || !pj.loadouts || !pj.loadouts.length) ? profileLoadout(prof) : null;
+    // Belt and boosts work in every loadout, so they join it like an add-on.
+    var gatherBoost = num(opts.gatherBoost) || 0;
+    if (fallback) fallback.st.dg += gatherBoost;
     // A summary saved before salvaging was modelled (v1) holds only `ores`.
     // Count that ore, but flag it: the herbs, mana, bars and the rest it
     // never kept are not zero, they are unknown until player.json is
@@ -41269,7 +41275,7 @@ var ALCHEMY_BOARD_RATE = 2.0125; // 1.4 × 1.15 × 1.25
       superchargeEndsAt: pj ? pj.superchargeEndsAt : null,
       gfCap: num(pj && pj.gfCap) || WO_GOLD_FIND_CAP,
       gold: num(pj && pj.gold) || 0, salvage: salvHeld + held.total, salvageHeld: salvHeld, stock: held,
-      addons: pj ? pj.addons : [], roles: roles, loSource: loSource, fallback: fallback,
+      addons: (pj ? pj.addons : []).concat({ st: { dg: gatherBoost } }), gatherBoost: gatherBoost, roles: roles, loSource: loSource, fallback: fallback,
       owned: (pj && pj.owned || []).reduce(function (o, k) { o[k] = 1; return o; }, {}),
       disabled: (pj && pj.disabled) || {}, hasPlayerJson: !!pj, hasProfile: !!prof,
       startMs: opts.startMs || Date.now(), turnInPlayer: pj && pj.loadouts && pj.loadouts.length ? pj : null,
@@ -41756,7 +41762,7 @@ var ALCHEMY_BOARD_RATE = 2.0125; // 1.4 × 1.15 × 1.25
     var bits = [];
     if (role === 'goldfind') bits.push(Math.round(agg.st.gf) + '% Gold Find');
     else {
-      if (agg.st.dg) bits.push(Math.round(agg.st.dg) + '% 2x Gather');
+      if (agg.st.dg) bits.push(Math.round(agg.st.dg * 10) / 10 + '% 2x Gather');
       if ((role === 'smithing' || role === 'tailoring') && agg.st.enh) bits.push(Math.round(agg.st.enh) + '% Bonus Enhance');
       if (role === 'alchemy' && agg.st.brew) bits.push(Math.round(agg.st.brew) + '% Bonus Brew');
       if (role === 'construction' && agg.st.build) bits.push(Math.round(agg.st.build) + '% Bonus Build');
@@ -41796,6 +41802,7 @@ var ALCHEMY_BOARD_RATE = 2.0125; // 1.4 × 1.15 × 1.25
   function craftOf(k) { return state.opts[k] == null ? beltCraft(k) : state.opts[k]; }
   function ctxOpts() {
     return { upgrades: state.opts.upgrades, upgradeSource: state.opts.source, daily: state.opts.daily, useStock: state.opts.stock,
+             gatherBoost: iwServerGatherBoostPct(),
              bonusCraft: { alchemy: craftOf('craftAlchemy'), construction: craftOf('craftConstruction'),
         smithing: craftOf('craftSmithing'), tailoring: craftOf('craftTailoring') },
       gfMode: state.opts.gfMode, goldFindLoadout: state.opts.gfLoadout, startMs: Date.now() };
@@ -41944,6 +41951,7 @@ var ALCHEMY_BOARD_RATE = 2.0125; // 1.4 × 1.15 × 1.25
       (ctx.serverBoostEndsAt && ctx.serverBoostEndsAt > Date.now() ? ', server boost +25% until ' + new Date(ctx.serverBoostEndsAt).toLocaleDateString() : '') +
       (ctx.superchargeEndsAt && ctx.superchargeEndsAt > Date.now() ? ', Supercharge +25% until ' + new Date(ctx.superchargeEndsAt).toLocaleDateString() : '') +
       ', Jewelcrafting event +' + JEWELCRAFT_XP_EVENT_PCT + '%' + (ctx.dailyPct ? ', average daily boost +' + ctx.dailyPct + '%' : '') + '. XP potions and world boss buffs are left out.');
+    notes.push('2x Gather: your gear' + (ctx.gatherBoost ? ' plus ' + Math.round(ctx.gatherBoost * 10) / 10 + '% from your belt and the server, zone and camp boosts ticked in the Calculator, counted for the whole plan. Untick a boost there to plan without it.' : ' only; no belt or boost is adding to it.'));
     notes.push('The chosen order type is assumed to be on your Work Order board whenever you need it. In game the board rotates professions.');
     notes.push('Work Order values come from the Work Orders tab (items.json). Wood and Construction payouts are estimated from Mining and Alchemy rates.');
     notes.push('Salvaging is instant. A raw resource gives its tier in Salvage (Gravite Ore, Tier 21: 21) and a crafted item its raw resources × its tier, so a craft only beats salvaging the raw resources when Bonus Enhance, Brew or Build makes extra copies. Prospecting gives twice the Salvage per ore but needs a 10-second action for every 2 ore, so it only beats salvaging the ore below +100% 2x Gather. The plan never prospects.');
@@ -41992,7 +42000,7 @@ var ALCHEMY_BOARD_RATE = 2.0125; // 1.4 × 1.15 × 1.25
         .then(function (plain) { return cancelled() ? null : [res, plain]; });
     }).then(function (pair) {
       if (!pair || cancelled()) return;
-      last = { res: pair[0], plain: pair[1], at: Date.now() };
+      last = { res: pair[0], plain: pair[1], at: Date.now(), boost: ctx.gatherBoost };
       renderResults(pair[0], pair[1], ctx);
       if (prog) prog.textContent = pair[0].error ? '' : 'Planned ' + new Date().toLocaleTimeString() + '.';
       if (btn) btn.disabled = false;
@@ -42053,7 +42061,8 @@ var ALCHEMY_BOARD_RATE = 2.0125; // 1.4 × 1.15 × 1.25
   window.iwHousingPlannerEnter = function () {
     wire();
     renderAll();
-    if (!last) schedule();
+    // A boost ticked in the Calculator since then makes the plan stale.
+    if (!last || last.boost !== iwServerGatherBoostPct()) schedule();
   };
   window.iwKeepPlayerJson = keepPlayerJson;
   window.iwWirePlayerJson = wirePlayerJson;
@@ -42227,6 +42236,16 @@ var ALCHEMY_BOARD_RATE = 2.0125; // 1.4 × 1.15 × 1.25
         (window.iwWorkOrderTypes || []).forEach(function (n) { ok('the planner never considers ' + n + ' orders', !!covered[n]); });
         ok('Work Orders should list its order types', (window.iwWorkOrderTypes || []).length === 12);
       }
+
+      // 4c. Belt and boosts add to every activity's 2x Gather, once.
+      var boosted = HP.buildContext(prof, null, { upgrades: false, startMs: start, gatherBoost: 45.5 });
+      var p145 = JSON.parse(JSON.stringify(prof)); p145.combatStats.doubleGatherChancePercent = 145.5;
+      ok('100% gear + 45.5% belt and boosts must plan like 145.5% gear', JSON.stringify(HP.ratesNow(boosted)) ===
+        JSON.stringify(HP.ratesNow(HP.buildContext(p145, null, { upgrades: false, startMs: start }))));
+      ok('and gather faster than without them', HP.ratesNow(boosted).miningWO.sec < HP.ratesNow(ctx).miningWO.sec);
+      var bp = HP.buildContext(null, pj, { upgrades: false, gatherBoost: 45.5 });
+      ok('player.json loadouts get them too (142 + 45.5)', HP.aggregate(bp.roles.mining, bp.addons).st.dg === 187.5);
+      ok('the stored summary is not changed', HP.aggregate(bp.roles.mining, pj.addons).st.dg === 142);
 
       // 5. Two steps run in sequence, the second at the faster house.
       var costs = { 3: { gold: 2e6, salvage: 1e5 }, 4: { gold: 2e6, salvage: 1e5 } };
@@ -50002,7 +50021,7 @@ var ALCHEMY_BOARD_RATE = 2.0125; // 1.4 × 1.15 × 1.25
 
 <!-- Quick search and the Build Lab (v8.2): last, so every engine global exists. -->
 <script src="./assets/toolkit-ui.js?v=9.3.0"></script>
-<script src="./assets/world.js?v=9.3.0"></script>
+<script src="./assets/world.js?v=9.3.1"></script>
 
 <script>
 /* ════════════════════════════════════════════════════════════════════
