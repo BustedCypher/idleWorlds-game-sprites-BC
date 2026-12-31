@@ -61,6 +61,7 @@ test('Skeleton Key resolves and all ten skill scrolls reuse the existing scroll 
 function toolkitEngine() {
   const vm = require('node:vm');
   const context = vm.createContext({
+    IW_ATK_PCT_RE: /$^/,
     IDB_WIKI_BASE: 'https://idleworlds.com/wiki/items',
     IW_RAID_DROP_SOURCES: {},
     iwRaidforgedSetForName: () => null,
@@ -68,11 +69,12 @@ function toolkitEngine() {
   });
   for (const name of ['idbFromApi', 'iwCompatItemRow', 'iwCanonicalSkillKey',
     'iwResolveSkillBonusDbItem', 'iwSkillBonusFromEquippedItem',
-    'iwEquipmentSkillBonusSources', 'iwEquipmentSkillBonus', 'iwEffectText', 'iwParseGearStats']) {
+    'iwEquipmentSkillBonusSources', 'iwEquipmentSkillBonus', 'iwEffectText', 'iwItemAtkPct', 'iwParseGearStats']) {
     const start = html.indexOf('function ' + name + '(');
     assert.notEqual(start, -1, 'engine function exists: ' + name);
     vm.runInContext(html.slice(start, html.indexOf('\n}', start) + 2), context);
   }
+  vm.runInContext(html.slice(html.indexOf('var IW_MORE_STATS = {'), html.indexOf('/** iwSigned(')), context);
   const normalized = items.map(row => context.idbFromApi(row));
   context.IDB_STATE = {items: normalized, idMap: new Map(normalized.map(row => [row.id, row]))};
   return context;

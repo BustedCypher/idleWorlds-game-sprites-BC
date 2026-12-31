@@ -26,7 +26,8 @@ def aliases_from(html:str,root:Path):
     else:
         found=sorted((root/'assets/icons/v2').glob('icon-manifest.*.json'))
         if len(found)!=1: raise ValueError('aliases unavailable')
-        raw=json.loads(found[0].read_text(encoding='utf-8'))['gear']['aliases']
+        old=json.loads(found[0].read_text(encoding='utf-8')); lent=set(old.get('borrowed',{}).get('gear',[]))
+        raw={k:v for k,v in old['gear']['aliases'].items() if k not in lent}
     return {normalise_name(k):normalise_name(v) for k,v in raw.items()}
 def slot_slug(s:str)->str:
     v=str(s).removesuffix(' slot').strip().lower()
@@ -43,6 +44,36 @@ def write_chunk(out:Path,family:str,name:str,source:Image.Image,records:list[dic
     buf=io.BytesIO(); image.save(buf,format='PNG',compress_level=9,optimize=False); data=buf.getvalue()
     digest=hashlib.sha256(data).hexdigest(); filename=f'{name}.{digest[:12]}.png'; (out/filename).write_bytes(data)  # guard-ok: brand-new hashed chunk in a dir this run just created
     return f'{family}:{name}',dict(path=filename,width=image.width,height=image.height,columns=cols,rows=rows,cell_count=len(records),sha256_png=digest)
+
+# Items with no art of their own borrow a picture we have, by the game client's rule: gear takes
+# the plain piece of its slot and tier (or the next tier down), a Runic Cache its Lesser Arcane
+# Cache. Ours, not the game's: bound caches, belts past Lv. 50, all but two cloaks, and Warded
+# Shields (in game their picture shows the first rolled stat; we do not have those six).
+BORROW_SLOT={'Weapon slot':'sword','Shield slot':'shield','Ring slot':'ring','Amulet slot':'amulet','Trinket slot':'relic',
+    'Helmet slot':'helm','Chest slot':'chest','Gloves slot':'gloves','Legs slot':'leggings','Boots slot':'boots'}
+BORROW_ITEM={'runic_dust':'phoenix_ash','blank_vellum':'copper_xp_scroll_combat','runestone':'ashen_rune','rune_ink':'mawkraken_ink','rune_glyph':'reaper_sigil'}
+def borrow_art(items:list[dict],runtime:dict):
+    aliases=runtime['gear']['aliases']; icons=runtime['items']['icons']; gear=set(); lent=set()
+    names={str(i['item_id']):str(i['name']) for i in items}
+    metals={int(i['tier']):str(i['item_id']).removesuffix('_lesser_supply_cache') for i in items if str(i['item_id']).endswith('_lesser_supply_cache')}
+    def art(item_id):
+        key=normalise_name(names.get(item_id,'')); key=aliases.get(key,key)
+        return key if key in runtime['gear']['icons'] else None
+    for item in items:
+        item_id=str(item['item_id'])
+        if item.get('category')!='Equipment':
+            cache=re.fullmatch(r'(.+?)_(?:(?:fine_|lucky_|radiant_|legacy_)?runic_cache|supply_cache_bound)',item_id)
+            source=BORROW_ITEM.get(item_id) or (cache and cache[1]+('_supply_cache' if item_id.endswith('_bound') else '_lesser_supply_cache'))
+            if item_id not in icons and source in icons: icons[item_id]=icons[source]; lent.add(item_id)
+            continue
+        key=normalise_name(split_upgrade(str(item['name']))[0]); slot=item.get('subcategory'); tier=int(item.get('tier') or 1)
+        if key in runtime['gear']['icons'] or key in aliases: continue
+        if slot=='Cloak slot': sources=[f'cloak_tier_{tier}_itemFindPercent_xpTaskBonus']
+        elif item_id.startswith('enchanted_belt_lv_'): sources=['enchanted_belt_lv_50']
+        else: sources=[f'{metals[t]}_{BORROW_SLOT[slot]}' for t in range(tier,0,-1) if slot in BORROW_SLOT and t in metals]
+        found=next(filter(None,map(art,sources)),None)
+        if found: aliases[key]=found; gear.add(key)
+    runtime['borrowed']={'gear':sorted(gear),'items':sorted(lent)}
 
 def build_icon_chunks(repo_root:Path)->Path:
     root=Path(repo_root).resolve(); html=(root/'index.html').read_text(encoding='utf-8'); items=items_from(html); aliases=aliases_from(html,root)
@@ -130,6 +161,7 @@ def build_icon_chunks(repo_root:Path)->Path:
             if source_id not in runtime['items']['icons']:
                 raise ValueError('missing shared sprite '+source_id)
             runtime['items']['icons'][item_id] = runtime['items']['icons'][source_id]
+    borrow_art(items,runtime)
     audit['counts']={'gear_physical_cells':len(audit['gear_records']),'item_physical_cells':len(audit['item_cells']),'item_mappings':len(runtime['items']['icons']),'chunks':len(runtime['chunks'])}
     # guard-ok: brand-new hashed audit file, nothing pre-existing to destroy
     ad=compact(audit); an=f'icon-audit.{hashlib.sha256(ad).hexdigest()[:12]}.json'; (out/an).write_bytes(ad); runtime['audit_path']=an

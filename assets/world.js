@@ -13,7 +13,7 @@
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
   var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
   var esc = iwTipEsc, root = document.documentElement;
-  var VERSION = '9.3.1', DAY = 864e5;
+  var VERSION = '9.4', DAY = 864e5;
   function calm() { return document.body.classList.contains('force-reduce-motion') || matchMedia('(prefers-reduced-motion: reduce)').matches; }
   var compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 2 });
   function short(n) { return compact.format(Math.round(n)); }
@@ -386,6 +386,12 @@
     return '<li>' + idbIconMarkup(d.item, '📦') + '<span>' + iwItemRef(d.item) + '<small>' + note + '</small></span>' +
       odds(d.rate, /Item Find/.test(d.item.dropBoostedBy) ? find : 0) + '</li>';
   }
+  /** The game's recommended stats. A special enemy asks the same ATK and DEF, plus a resist. */
+  function fightNeeds(zone, second) {
+    var f = window.iwBuildLab.fights, s = f[zone + 's'];
+    return '<p>Recommended: <b>' + f[zone].rec + ' ATK</b> and <b>' + f[zone].recDef + ' DEF</b>' +
+      (s ? ', plus <b>' + s.need + ' ' + s.el[0].toUpperCase() + s.el.slice(1) + ' Resist</b> for the ' + esc(second) : '') + '.</p>';
+  }
   function atlas() {
     var host = $('#at-root'), z = zones()[at], mine = skills().length ? homeZone() : 0;
     if (!$('.at-map', host)) {
@@ -399,7 +405,7 @@
       b.classList.toggle('mine', n === mine);
     });
     $('.at-top', host).innerHTML = '<div class="at-title"><button type="button" data-step="-1" aria-label="Previous zone"' + (at === 1 ? ' disabled' : '') + '>‹</button><div><small>Zone ' + at + ' · ' + esc(TIER_NAMES[at]) + ' tier</small><h3 tabindex="-1">' + ZONES[at][0] + '</h3>' +
-      '<p>' + (z.foes.length ? 'Home of ' + esc(z.foes.join(' and ')) + '.' : '') + '</p></div><button type="button" data-step="1" aria-label="Next zone"' + (at === 34 ? ' disabled' : '') + '>›</button></div>';
+      '<p>' + (z.foes.length ? 'Home of ' + esc(z.foes.join(' and ')) + '.' : '') + '</p>' + fightNeeds(at, z.second) + '</div><button type="button" data-step="1" aria-label="Next zone"' + (at === 34 ? ' disabled' : '') + '>›</button></div>';
     stage();
   }
   /** The zone's lists. Redrawn alone while Item Find is typed. */
@@ -437,6 +443,7 @@
       d.className = 'w-new';
       d.setAttribute('aria-label', 'What is new');
       d.innerHTML = '<div class="w-new-top" style="background-image:url(' + art(20) + ')"><small>Toolkit ' + VERSION + '</small><h2>The world edition</h2></div><ul>' +
+        '<li><b>New in 9.4.</b> Every gear stat the game lists can be read, filtered and set as a gear goal, and items show their Gear Score. The Calculator spells out your whole 2x Gather. About a thousand items without a picture now borrow one. Build Lab cloaks can be upgraded to +4, and the World Atlas shows recommended stats, with the resist each special enemy asks for.</li>' +
         '<li><b>New in 9.3.1.</b> The Housing Planner counts your whole 2x Gather too: gear, belt and the boosts ticked in the Calculator.</li>' +
         '<li><b>New in 9.3.</b> Bonus Craft from your belt is read from your profile and counted wherever you craft: the Calculator, the Planner, Work Orders, the Jewelry Calc and the housing and construction planners. Work Orders and the Jewelry Calc also count your whole 2x Gather: gear, belt and boosts.</li>' +
         '<li><b>New in 9.2.</b> Start holds both imports side by side: your public profile, and your personal details (optional) with your loadouts and inventory.</li>' +
@@ -538,6 +545,7 @@
       ok('the feed\'s dash wording is read too', (readSource('Gathered — Mine Copper (Zone 1)') || {}).who === 'Mine');
       ok('every zone has its gem, 1 in 100 x tier', Object.keys(z).every(function (t) { return z[t].gem && z[t].gem.rate === '1 in ' + (100 * t).toLocaleString('en-US'); }));
       ok('a second enemy lives in Zone 18 to 34 only', Object.keys(z).every(function (t) { return !!z[t].second === (t >= 18) && (!z[t].second || z[t].foes.indexOf(z[t].second) >= 0); }));
+      ok('recommended stats, and the special enemy\'s resist', /591 ATK.*632 DEF.*90 Frost Resist.*Stilltime Revenant/.test(fightNeeds(28, z[28].second)) && /30 Fire/.test(fightNeeds(18, z[18].second)) && !/Resist/.test(fightNeeds(17, '')));
       ok('Item Find boosts every fight drop and gem, and nothing gathered', Object.keys(z).every(function (t) {
         function lucky(d) { return /Item Find/.test(d.item.dropBoostedBy); }
         return z[t].common.concat(z[t].rare, z[t].gem).every(lucky) && !z[t].gather.some(lucky); }));

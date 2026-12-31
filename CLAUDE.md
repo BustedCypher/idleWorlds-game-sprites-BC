@@ -65,7 +65,7 @@ contains it — the rest of the page keeps working, so a broken block looks like
 
 ## Self-checks — use them
 
-Forty-five regression suites ship inside the file and are the safety net for
+Forty-six regression suites ship inside the file and are the safety net for
 every change. Run them from **Settings → Developer → Run engine self-checks**,
 or from the console:
 
@@ -97,7 +97,34 @@ Suites: `iwAugust2026RegressionSelfCheck` (A) · `iwItemDataBridgeSelfCheck` (B)
 `iwNovember2026ItemsSelfCheck` (X) · `iwGuildHallXpSelfCheck` (Y) · `iwServerGatherBoostSelfCheck` (Z) · `iwSmithedSocketsSelfCheck` (AA) · `iwProfileXpBonusesSelfCheck` (AB) ·
 `iwGemDropChanceSelfCheck` (AC) · `iwBeltPlannerSelfCheck` (AD) · `iwDecember2026PatchSelfCheck` (AE) ·
 `iwDecember31PatchSelfCheck` (AF) · `iwBuildLabSelfCheck` (AG) · `iwWorldSelfCheck` (AH) ·
-`iwBonusCraftSelfCheck` (AI).
+`iwBonusCraftSelfCheck` (AI) · `iwItemStatsAuditSelfCheck` (AJ).
+
+Suite AJ covers the wiki stat audit (v9.4; search `SUITE AJ`). Rules it
+depends on:
+- `IW_MORE_STATS` is the one table for stats the feed has no column for
+  (Health aside). The parser, both "Has stat" menus, the Gear goals, totals,
+  import cards and the Build Lab all loop over it: add a stat there and
+  nowhere else. A goal's name is its key.
+- Poison Resist is **never** part of "Elemental Resists" and matters from
+  Zone 28. Resists are flat numbers, never printed with `%` (`iwGoalUnit`).
+- Caps are per outfit: Steal 1%, Echo 10, Arcana 30, Focus 15, Resonance 30.
+  Totals are also floored at 0, because cache gear can lower a stat.
+- % ATK is a goal of its own but must never move an Attack score or join
+  `totals` (`equipped.atkPct`).
+- **Belt charms** are gear stats only through `iwGearStats(item)`: Gear tab
+  scores, alternatives, worn totals. `iwParseGearStats` leaves them out, because
+  the XP and gather tools add the worn belt themselves (`iwBeltShowcaseStat`):
+  never feed them the other one. A charm belt's % ATK is the one exception to the
+  rule above: `iwScoreItem` counts it as a share of the character's ATK.
+- The game's `combatStats` leave out the belt's 2x Gather, Item Find, XP/task and
+  Bonus Craft, so the Gear tab's profile check adds them. Whether they hold a
+  Warrior's Belt's resists is **unconfirmed**.
+- `iwGearScore(item)` uses the client's weights, with upgrade shares rounded
+  up as printed. The wiki's table omits Steal's 40.
+- **Unconfirmed:** whether the live profile sends `poisonResist` or
+  `rune…Percent`. The import cards use them when sent and add up the worn
+  gear when not.
+- The rune stats are on items, but Runecrafting is not in the game yet.
 
 Suite AI covers Bonus Craft from the Artisan's Belt (v9.3; search `SUITE AI`).
 Read 2026-12-31 from the live profile API, the client bundle and
@@ -150,20 +177,39 @@ Rules it depends on:
   estimate, summed exactly instead of rolled 400 times. The formula is on
   `/wiki/combat-formula`; the enemies' stats are only in the client bundle
   (`recommendedAtk` with `hp:Math.round((24+8*e.zone`), read 2026-12-31. The
-  suite pins it to that function's results. Village buildings, guild stats
-  and belt charms are not counted, and the page says so.
+  suite pins it to that function's results.
+- **What a fight counts** follows the client's stat builder (`"Warrior's Belt"`
+  beside `"% ATK (+"` in the bundle), read 2026-12-31: level, gear, gems, sets,
+  enchant, plates, potions, village buildings, Warrior's Belt, then % ATK on all
+  of it. Guild buildings give no fight stat. `fighter()` adds buildings from
+  `iwVillageStats()` (the profile's `villageAddons`, else the Village Add-ons
+  plan). `itemStats()` gives the two charm belts their charms' stats
+  (`iwCharmStats(kind)`: the profile's `beltShowcase`, else the Belt Planner's belt,
+  never its example), so they are never in `x`. They include the Artisan's
+  Belt's 2x Gather and Bonus Craft.
+- **"Best ..." builds**: `goalBuild()` has the engine build without charms
+  (`iwWithoutCharms`), then tries both charm belts on the finished build and
+  keeps the better one, so % ATK is a share of that build's own ATK.
+  Curtis's live profile matched to the point (327/281/531). `numbers` was read
+  off the client and has **not** been seen on a real Warrior's Belt.
 - **Build to a target** (`optimise`): minimums first, then priority sliders,
   each stat as a share of the most gear can hold. It is a local search; on
   2026-12-31 no random restart beat it (110 tries over 5 targets).
+- **Cloak upgrades** never appear in item names or in items.json: `/wiki/cloak-upgrade`
+  says a copy keeps its name and gains random stats. `entry.m` holds one as
+  `c4:itemFind:atk`; `finish(row, m)` turns any `m` into stats and refuses rolls
+  the game cannot make. The suite pins four stats of the wiki's table.
+- `FIGHTS[zone].rec` / `.recDef` are the recommended stats and `FIGHTS[zone + 's']`
+  (`el`, `need`) the special enemy's resist; the Atlas title reads them too.
 - `entry.m` is a chosen enchant (`e12`) or plate (`p12`), `build.pot` the
   ATK/DEF potion ids. All are shared in links. `m` replaces `x`.
 - A build is `{slot: {id, g: [gem tiers], x}}`. `x` is whatever the worn
   item's live stats hold beyond gear and gems (enchants, plates, cloak
   upgrades). It counts only when "Count my live enchants and plates" is on,
   and is never put in a share link.
-- `build.auto` = `{of, lv}` marks a build the lab chose (`goal:<goal>` or
-  `target`) and the level it was made for. `refit()` rebuilds it whenever the
-  level differs. Any hand edit goes through `touched()`, which drops it, as does
+- `build.auto` = `{of, lv, charms}` marks a build the lab chose (`goal:<goal>`
+  or `target`), the level and the charms (`charmMark()`) it was made for.
+  `refit()` rebuilds it whenever either differs. Any hand edit goes through `touched()`, which drops it, as does
   naming a favourite; links never carry it. A new edit path must call `touched()`,
   or a level change overwrites the player's gear.
 - `clean()` is the trust boundary for storage and `#build=` links: unknown
@@ -279,7 +325,8 @@ path, and applied even with no gear gather. Tools that show one figure (Work
 Orders, Jewelry Calc) take gear plus all of it from `iwWithGatherBoosts(gear)`
 (v9.3, pinned in suite AB). Since v9.3.1 the Housing Planner gets the same sum as its
 `gatherBoost` option, for the whole plan (Curtis, 2026-12-31; suite S). Camp
-boxes stay manual.
+boxes stay manual. The sum's parts are `iwGatherBoostParts()`; the Calculator's
+gather box holds gear only, so `iwRenderGatherTotal()` prints the total under it.
 
 Suite Y covers the Guild Hall XP bonus (game patches 11-02.199/.200; search
 `SUITE Y — GUILD HALL`). The game's client gives a skill `2 × guild_hall +
@@ -555,6 +602,13 @@ back to its emoji. `verify_icon_migration.py` catches exactly that. The rebuild
 is byte-reproducible for a given Pillow, but a Pillow upgrade re-encodes every
 chunk (same pixels, new hashes); that is expected, not a content change.
 
+**Items without art borrow a picture** (v9.4; `borrow_art` in
+`tools/build_icon_chunks.py`, following the game client's own fallback). The
+manifest's `borrowed` lists them, so "Items needing art" still shows them; real
+art in the atlas wins on the next rebuild. The rebuild needs exactly one
+`icon-manifest.*.json` in `assets/icons/v2`, and `index2.html` must be rebuilt in
+the same push, or it asks for a manifest that is gone.
+
 Bump the pin in the same change as any atlas/manifest replacement anyway: it is
 the only human-readable record of which art `index.html` expects, and it is
 what would make a future move to a real long-cache CDN safe. Atlas PNG and
@@ -669,7 +723,8 @@ re-push shows up on the next load.
 
 ## Repo contents
 
-- `index.html` — **the working file**, v9.3.1 (live since 2026-12-31).
+- `index.html` — **the working file**, v9.4 (live since 2026-12-31).
+  v9.4 adds every gear stat the wiki lists, and Gear Score (suite AJ).
   v9.3 counts the belt's Bonus Craft in every crafting tool (suite AI). v9.2 puts
   both imports side by side on Start (suite S). v9.1 adds Item Find odds to
   the Atlas, item tooltips, favourites, a side armoury and level-following

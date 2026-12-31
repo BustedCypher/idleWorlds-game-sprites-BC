@@ -177,6 +177,7 @@ details.panel[open] > .panel-body { animation: labDrop .25s ease-out; }
 .bl-legend .is-b::before { background: var(--lab-b); }
 .bl-row { display: grid; grid-template-columns: 48px minmax(0,1fr) 108px minmax(0,1fr) 48px 58px; align-items: center; gap: 8px; height: 34px; transition: opacity .25s; }
 .bl-row.is-zero { opacity: .32; }
+.bl-row[hidden] { display: none; }
 .bl-name { text-align: center; font-size: 12.5px; font-weight: 600; color: var(--text-2); }
 .bl-val { font: 700 15px var(--font); font-variant-numeric: tabular-nums; color: var(--text-2); }
 .bl-val[data-v="a"] { text-align: right; }
@@ -203,6 +204,8 @@ details.panel[open] > .panel-body { animation: labDrop .25s ease-out; }
 :is(.bl-target, .bl-raids) { margin-top: 18px; }
 :is(.bl-target, .bl-raids) .panel-body > p { margin: 0 0 12px; font-size: 13px; color: var(--text-2); }
 .bl-wants { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr)); gap: 6px 28px; }
+.bl-more { margin-top: 10px; }
+.bl-more summary { padding: 8px 0; cursor: pointer; font-size: 13px; font-weight: 600; color: var(--text); }
 .bl-want { display: grid; grid-template-columns: 112px 124px minmax(0, 1fr) 24px; align-items: center; align-content: start; gap: 0 10px; min-height: 38px; font-size: 13px; color: var(--text-2); }
 .bl-want b { font-weight: 600; color: var(--text); }
 .bl-want label { display: flex; align-items: center; gap: 6px; white-space: nowrap; }

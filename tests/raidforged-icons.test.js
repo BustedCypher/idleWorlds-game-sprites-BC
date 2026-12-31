@@ -113,10 +113,10 @@ for (let n=1; n<=34; n++) {
   }
 }
 test('only known items appear on the artwork worklist', async () => {
-  const {html, resolver} = shipped();
+  const {html, resolver, manifest} = shipped();
   const items = JSON.parse(html.match(/<script[^>]*id="iw-embedded-items"[^>]*>([\s\S]*?)<\/script>/)[1]).items;
-  const gear = {resolve:resolver.gear, splitItemName:api.splitGearName};
-  const other = {resolve:resolver.item, load:async()=>{}};
+  const gear = {resolve:resolver.gear, splitItemName:api.splitGearName, normaliseName:api.normaliseName};
+  const other = {resolve:resolver.item, load:async()=>manifest};
   const context = vm.createContext({window:{IW_GEAR_SPRITES:gear,IW_ITEM_SPRITES:other},
     IW_GEAR_SPRITES:gear,IW_ITEM_SPRITES:other,iwArtItems:()=>items.map(item=>({...item,id:item.item_id})),iwArtBrief:()=>''});
   const start = html.indexOf('window.iwItemsNeedingArt = function');
@@ -142,4 +142,12 @@ test('only known items appear on the artwork worklist', async () => {
   assert.deepEqual(expectedArt.filter(id => !needed.some(row => row.id === id)), []);
   assert.equal(needed.filter(row => row.atlas === 'gear').length, 867);
   assert.equal(needed.filter(row => row.atlas === 'item').length, 581);
+  // Most of them borrow a picture meanwhile (borrow_art): only the two charm
+  // belts have no gear picture at all, and every borrowed one resolves.
+  const bare = needed.filter(row => !(row.atlas === 'gear' ? resolver.gear(row.name).base : resolver.item(row.id)));
+  assert.deepEqual(Array.from(bare.filter(row => row.atlas === 'gear'), row => row.id).sort(), ['artisan_belt','combat_belt']);
+  assert.equal(needed.length - bare.length, 1074);
+  assert.equal(manifest.borrowed.gear.length + manifest.borrowed.items.length, 1074);
+  assert.deepEqual(resolver.gear('Copper Staff').base, resolver.gear('Copper Sword').base);
+  assert.deepEqual(resolver.item('iron_fine_runic_cache'), resolver.item('iron_lesser_supply_cache'));
 });

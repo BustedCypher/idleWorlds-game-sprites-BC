@@ -3,7 +3,7 @@
 <html lang="en" data-theme="sapphire"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>IdleWorlds Toolkit v9.3.1</title>
+<title>IdleWorlds Toolkit v9.4</title>
 <meta name="description" content="Plan levels, gear, builds, work orders and raids for IdleWorlds. Free, fan-made, and filled in from your character.">
 <meta name="theme-color" content="#090C12">
 <link rel="icon" type="image/png" href="./assets/app/icon-192.png">
@@ -23,6 +23,30 @@
        CSV) and World Atlas (34 zones). All in assets/world.js + .css. Suite AH.
      - Fixed: a page switch scrolled the title under the top bar. Suite W no
        longer fails when a character is imported. -->
+<!-- v9.4 Every gear stat (31 December 2026; player report: Poison Resist missing):
+     - One table, IW_MORE_STATS, adds Health, % ATK, Steal, Bonus Enhance / Brew /
+       Enchant / Build, skill levels and the four rune stats to the parser, both
+       "Has stat" filters, the Gear goals and totals, the import cards and the
+       Build Lab (targets, best builds, comparison). Poison Resist joins the
+       other resists everywhere. Steal and the rune stats stop at the game's cap.
+     - Gear Score, the game's own formula, on tooltips, Item Lookup and filters.
+     - Resists are flat numbers: the Gear tab printed them with a % sign.
+       Cache gear that lowers a stat no longer prints "+-5%". Suite AJ.
+     - Build Lab: win chance counts village buildings and the Warrior's Belt
+       (ATK, DEF, HP, resists, % ATK), as the game does. Suites AG and R.
+     - Its "Best ..." builds weigh your charm belts against every other belt,
+       and are rebuilt when your charms change.
+     - The Gear tab counts belt charms too: best belt, alternatives, worn
+       totals and the profile check (iwGearStats). Suite AJ.
+     - Build Lab: a cloak can be given its +1 to +4 upgrade and the stats it
+       rolled, and a loadout keeps the upgrade its cloak has. Suite AG.
+     - World Atlas: each zone's recommended ATK and DEF, and the resist its
+       special enemy asks for. Suite AH.
+     - The Calculator spells out the whole 2x Gather under its gear box
+       (iwRenderGatherTotal). Suite Z.
+     - Icons: 1,074 items without art borrow a picture we have (the plain
+       piece of their slot and tier, a Lesser Arcane Cache, ...). They stay on
+       "Items needing art". Rule: borrow_art in tools/build_icon_chunks.py. -->
 <!-- v9.3.1 (31 December 2026):
      - The Housing Planner counts the whole 2x Gather too (gatherBoost), for
        the whole plan, and replans when a boost box changed. Suite S. -->
@@ -10713,7 +10737,7 @@
     .sb-chip.sb-pop,.sb-chip.sb-pop .sb-glyph{animation:none}.sb-chip.sb-pop::after{display:none}}
 </style>
 
-<link data-iw-sheet="shared" rel="stylesheet" href="./assets/toolkit-ui.css?v=9.3.0">
+<link data-iw-sheet="shared" rel="stylesheet" href="./assets/toolkit-ui.css?v=9.4.0">
 <link data-iw-sheet="shared" rel="stylesheet" href="./assets/world.css?v=9.0.7">
 <script>
 /* ── Skin switch — pre-paint. ─────────────────────────────────────────
@@ -10786,7 +10810,7 @@
     <div data-ui=brandname class="brandname">IdleWorlds <em>Toolkit</em></div>
     <div data-ui=brandsub class="brandsub">Fan-made companion</div>
   </div>
-  <span data-ui=ver-pill class="ver-pill">v9.3.1</span>
+  <span data-ui=ver-pill class="ver-pill">v9.4</span>
   <div data-ui=appbar-spacer class="appbar-spacer"></div>
   <button type="button" class="qs-open" onclick="iwQuickSearch()" aria-label="Search tools, bosses and items" aria-keyshortcuts="Control+K">🔍 <span>Search everything</span><kbd>Ctrl K</kbd></button>
   <!-- Back to the game, below 1060px only: the rail's own button carries it
@@ -11824,6 +11848,13 @@
                  : (profile.bonuses && profile.bonuses.xp_per_task!=null
                     ? profile.bonuses.xp_per_task : null);
     if(xpTask!=null) fg += flatRow('✨','XP per Task', xpTask, '#5ec8f0');
+    // Sent by the profile, or added up from the worn gear when it is not.
+    function gearStat(key){
+      var sent = stats[key === 'poison' ? 'poisonResist' : IW_MORE_STATS[key].api];
+      return sent != null ? Number(sent) || 0 : iwWornStat(profile.equipped, key);
+    }
+    var steal = gearStat('steal');
+    if(steal > 0) fg += meterRow('🧤','Steal', steal, '#c98bdb');
     if(fg) html += card('#f4c04e','🎒','Find &amp; Gather', fg);
 
     // ── Crafting: chances of a free extra copy. Bonus Craft is the belt's
@@ -11836,6 +11867,10 @@
     [['🔨','Enhance'],['🧪','Brew'],['🌀','Enchant'],['🧱','Build']].forEach(function(r){
       var v = Number(stats['bonus'+r[1]+'ChancePercent']);
       if(v > 0) cr += meterRow(r[0], 'Bonus '+r[1]+' (gear)', v, '#d9a066');
+    });
+    Object.keys(IW_MORE_STATS).forEach(function(k){
+      var v = /^rune/.test(k) ? gearStat(k) : 0;
+      if(v > 0) cr += meterRow('🔮', IW_MORE_STATS[k].label+' (not live yet)', v, '#9f8fe0');
     });
     if(cr) html += card('#d9a066','🛠️','Crafting', cr);
 
@@ -11886,6 +11921,7 @@
         elem('🔥','Fire', stats.fireResist, '#ff6a3d')+
         elem('❄️','Frost', stats.frostResist, '#4fc3f7')+
         elem('⚡','Storm', stats.lightningResist, '#ffce4a')+
+        elem('☠️','Poison', gearStat('poison'), '#8bd450')+
         '</div>';
       html += card('#8f7bff','🛡️','Resistances', wards);
     }
@@ -11896,6 +11932,8 @@
       if(stats.atk!=null) combatElems += elem('⚔️','ATK', stats.atk, '#e05c6a');
       if(stats.def!=null) combatElems += elem('🛡️','DEF', stats.def, '#5a92e0');
       if(stats.hp!=null)  combatElems += elem('❤️','HP',  stats.hp,  '#e05c6a');
+      var atkPct = gearStat('atkPct');
+      if(atkPct > 0) combatElems += elem('🗡️','Bonus ATK', atkPct, '#e05c6a').replace(/(e-val">)\d+/, '$1+'+atkPct+'%');
       combatElems += '</div>';
       html += card('#e05c6a','⚔️','Combat', combatElems);
     }
@@ -12642,6 +12680,7 @@
               <span data-ui=row-gather-text class="calc-gather-unit">%</span>
             </div>
           </div>
+          <div data-ui=gather-total class="field-helper" id="gather-total" hidden></div>
         </div>
 
       </div>
@@ -13649,6 +13688,7 @@
                   <button type="button" class="iw-dd-opt" data-val="fire" onclick="gnPickGoal(&#39;fire&#39;)">Fire Resist</button>
                   <button type="button" class="iw-dd-opt" data-val="frost" onclick="gnPickGoal(&#39;frost&#39;)">Frost Resist</button>
                   <button type="button" class="iw-dd-opt" data-val="lightning" onclick="gnPickGoal(&#39;lightning&#39;)">Lightning Resist</button>
+                  <button type="button" class="iw-dd-opt" data-val="poison" onclick="gnPickGoal(&#39;poison&#39;)">Poison Resist</button>
                 </div>
               </div>
             </div>
@@ -13710,7 +13750,7 @@
             <div data-ui=field class="field">
               <label for="gn-search-stat">Has stat</label>
               <select id="gn-search-stat" aria-label="Filter gear search by stat">
-                <option value="">Any stat</option><option value="atk">ATK</option><option value="def">DEF</option><option value="xpPerTask">XP per Task</option><option value="goldFind">Gold Find</option><option value="itemFind">Item Find</option><option value="gather">Double Gather</option><option value="warfare">Warfare</option><option value="fire">Fire Resist</option><option value="frost">Frost Resist</option><option value="lightning">Lightning Resist</option>
+                <option value="">Any stat</option><option value="atk">ATK</option><option value="def">DEF</option><option value="xpPerTask">XP per Task</option><option value="goldFind">Gold Find</option><option value="itemFind">Item Find</option><option value="gather">Double Gather</option><option value="warfare">Warfare</option><option value="fire">Fire Resist</option><option value="frost">Frost Resist</option><option value="lightning">Lightning Resist</option><option value="poison">Poison Resist</option>
               </select>
             </div>
           </div>
@@ -13794,7 +13834,7 @@
           </div>
           <div data-ui=idb-stat-wrap class="idb-tier-wrap">
             <label class="idb-tier-label" for="idb-stat-select">Has stat</label>
-            <select id="idb-stat-select" class="idb-tier-select" aria-label="Filter by stat"><option value="all">Any stat</option><option value="atk">ATK</option><option value="def">DEF</option><option value="xpPerTask">XP per Task</option><option value="goldFind">Gold Find</option><option value="itemFind">Item Find</option><option value="gather">Double Gather</option><option value="warfare">Warfare</option><option value="fire">Fire Resist</option><option value="frost">Frost Resist</option><option value="lightning">Lightning Resist</option></select>
+            <select id="idb-stat-select" class="idb-tier-select" aria-label="Filter by stat"><option value="all">Any stat</option><option value="atk">ATK</option><option value="def">DEF</option><option value="xpPerTask">XP per Task</option><option value="goldFind">Gold Find</option><option value="itemFind">Item Find</option><option value="gather">Double Gather</option><option value="warfare">Warfare</option><option value="fire">Fire Resist</option><option value="frost">Frost Resist</option><option value="lightning">Lightning Resist</option><option value="poison">Poison Resist</option></select>
           </div>
         </div>
 
@@ -15753,11 +15793,26 @@ const IW_SERVER_GATHER_BOOST_PCT = 25;
 // v8.0: so do, as in the game client's own sum, your team holding the zone
 // (+10), the worn Artisan's Belt and a Bountiful Camp (+20).
 const IW_ZC_TEAM_GATHER_PCT = 10;
+function iwGatherBoostParts() {
+  return [
+    ['server', iwChecked('server-gather-bonus') ? IW_SERVER_GATHER_BOOST_PCT : 0],
+    ['team zone', iwChecked('zc-team') ? IW_ZC_TEAM_GATHER_PCT : 0],
+    ['belt', iwBeltShowcaseStat(window.IWProfile, 'doubleGather')],
+    ['camp', iwChecked('camp-gather') ? IW_CAMP_GATHER_PCT : 0]
+  ].filter(p => p[1] > 0);
+}
 function iwServerGatherBoostPct() {
-  return (iwChecked('server-gather-bonus') ? IW_SERVER_GATHER_BOOST_PCT : 0)
-    + (iwChecked('zc-team') ? IW_ZC_TEAM_GATHER_PCT : 0)
-    + iwBeltShowcaseStat(window.IWProfile, 'doubleGather')
-    + (iwChecked('camp-gather') ? IW_CAMP_GATHER_PCT : 0);
+  return iwGatherBoostParts().reduce((sum, p) => sum + p[1], 0);
+}
+// The line under the Calculator's gather box. The box holds gear only, so
+// without this the belt and boosts look missing (player report, 2026-12-31).
+function iwRenderGatherTotal(gear) {
+  const el = document.getElementById('gather-total'), parts = iwGatherBoostParts();
+  if (!el) return;
+  const one = n => Math.round(n * 10) / 10;
+  el.hidden = !parts.length;
+  el.textContent = 'Total 2x Gather: ' + one(gear) + ' gear' + parts.map(p => ' + ' + one(p[1]) + ' ' + p[0]).join('') +
+    ' = ' + one(gear + iwServerGatherBoostPct()) + '%';
 }
 // The whole 2x Gather chance for tools that show one figure (Work Orders,
 // Jewelry Calc): gear plus everything above. No gear figure stays "no figure".
@@ -18554,7 +18609,9 @@ function calculate() {
   // The server 2x Gather boost adds 25 points, with or without gear gather.
   const serverGatherPct = iwServerGatherBoostPct();
   const gatherOn      = gatherEnabled || serverGatherPct > 0;
-  const gatherPct     = gatherOn ? (gatherEnabled ? (parseFloat(document.getElementById('gather-chance').value)||0) : 0) + 100 + serverGatherPct : 0;
+  const gearGather    = gatherEnabled ? (parseFloat(document.getElementById('gather-chance').value)||0) : 0;
+  const gatherPct     = gatherOn ? gearGather + 100 + serverGatherPct : 0;
+  iwRenderGatherTotal(gearGather);
 
   // ── Daily Skill Bonus (auto, no user input) ──────────────────
   // Replaces the old manual "Daily Profession" toggle and occupies the
@@ -22386,9 +22443,9 @@ function buildProgressionHero(current, next, combatLevel) {
  * patches, at half the value: it multiplies the wearer's whole ATK once, in
  * every kind of fight. The game's own gear score counts 1% as 16 points.
  *
- * DISPLAY ONLY. What a point is worth depends on the rest of the loadout, so
- * it is read here, not in iwParseGearStats, and is kept out of every `totals`
- * object: no planner score, goal or comparison can see it.
+ * What a point is worth depends on the rest of the loadout, so it never adds
+ * to an Attack score and is kept out of every `totals` object. Since v9.4 it
+ * is a stat you can filter by and a Gear goal of its own (IW_MORE_STATS).
  */
 var IW_ATK_PCT_RE = /\+?(\d+(?:\.\d+)?)\s*%\s*ATK\b/i;
 function iwItemAtkPct(item){
@@ -22404,8 +22461,11 @@ function iwItemAtkPct(item){
 function iwReadEquippedSet(){
   var prof = window.IWProfile;
   if(!prof || !prof.equipped) return null;
-  var zeroTotals = function(){ return {atk:0,def:0,itemFind:0,goldFind:0,gather:0,
-    fire:0,frost:0,lightning:0,xpPerTask:0,warfare:0}; };
+  var zeroTotals = function(){
+    var z = {atk:0,def:0,itemFind:0,goldFind:0,gather:0,fire:0,frost:0,lightning:0,poison:0,xpPerTask:0,warfare:0};
+    Object.keys(IW_MORE_STATS).forEach(function(k){ if(k !== 'atkPct') z[k] = 0; });
+    return z;
+  };
   var out = { slots:{}, totals:zeroTotals(), itemTotals:zeroTotals(),
               setBonusTotals:zeroTotals(), cloakUpgradeTotals:zeroTotals(),
               activeSetBonuses:[], liveEnhancements:[],
@@ -22428,10 +22488,8 @@ function iwReadEquippedSet(){
     var it = prof.equipped[slot];
     if(!it){ out.slots[slot] = null; return; }
     var db = iwResolveDbItem(it);
-    var baseStats = db ? iwParseGearStats(db) : {
-      atk:Number(it.atk)||0, def:Number(it.def)||0, xpPerTask:Number(it.xp)||0,
-      itemFind:0,goldFind:0,gather:0,fire:0,frost:0,lightning:0,warfare:0
-    };
+    // An item the data does not know still brings its own numbers and lines.
+    var baseStats = iwGearStats(db || { atk:it.atk, def:it.def, hp:it.hp, xpPerTask:it.xp, desc:(it.statLines || []).join(', ') });
     var stats = {};
     Object.keys(baseStats).forEach(function(k){ stats[k] = baseStats[k]; });
 
@@ -22497,7 +22555,7 @@ function iwReadEquippedSet(){
     }
 
     Object.keys(out.itemTotals).forEach(function(k){ out.itemTotals[k]+= (stats[k]||0); });
-    var atkPct = iwItemAtkPct(db);
+    var atkPct = baseStats.atkPct;
     out.atkPct += atkPct;
     out.slots[slot] = { item: it, stats: stats, baseStats: baseStats, db: db,
                         liveSockets: liveSockets, livePlate: livePlate,
@@ -22529,8 +22587,8 @@ function iwReadEquippedSet(){
   }
 
   Object.keys(out.totals).forEach(function(k){
-    out.totals[k] = Math.max(0, Number(out.itemTotals[k]||0) + Number(out.setBonusTotals[k]||0) +
-                    Number(out.cloakUpgradeTotals[k]||0));
+    out.totals[k] = Math.min((IW_MORE_STATS[k] || {}).cap || Infinity, Math.max(0, Number(out.itemTotals[k]||0) +
+                    Number(out.setBonusTotals[k]||0) + Number(out.cloakUpgradeTotals[k]||0)));
   });
   return out;
 }
@@ -22541,13 +22599,14 @@ function iwReadEquippedSet(){
    compact atlas chunk is fetched and decoded once, on first use.
    ═══════════════════════════════════════════════════════════════ */
 var IW_ICON_SPRITES = window.IWIconSpritesV2.install(window, {
-  manifestUrl: './assets/icons/v2/icon-manifest.0e1bd6044155.json'
+  manifestUrl: './assets/icons/v2/icon-manifest.f9186f8f5560.json'
 });
 var IW_GEAR_SPRITES = window.IW_GEAR_SPRITES;
 var IW_ITEM_SPRITES = window.IW_ITEM_SPRITES;
 
 /* ═══════════════════════════════════════════════════════════════
-   ART NEEDED (v6.2) — every item that still falls back to an emoji
+   ART NEEDED (v6.2) — every item with no art of its own: it falls back
+   to an emoji, or borrows another item's picture (manifest.borrowed)
    ---------------------------------------------------------------
    The artist's worklist, computed rather than hand-kept, so it is
    always current: each item in the live database is looked up exactly
@@ -22606,8 +22665,8 @@ window.iwItemsNeedingArt = function iwItemsNeedingArt(){
   if (!items.length) return Promise.reject(new Error('item database is not loaded yet'));
   if (!window.IW_GEAR_SPRITES || !window.IW_ITEM_SPRITES)
     return Promise.reject(new Error('icon loader is not installed'));
-  return IW_ITEM_SPRITES.load().then(function(){
-    var seen = {}, out = [];
+  return IW_ITEM_SPRITES.load().then(function(manifest){
+    var lent = manifest.borrowed, seen = {}, out = [];
     items.forEach(function(item){
       if (!item || !item.name) return;
       var gear = item.category === 'Equipment';
@@ -22616,7 +22675,9 @@ window.iwItemsNeedingArt = function iwItemsNeedingArt(){
       if (seen[key]) return;
       seen[key] = 1;
       var has = gear ? !!IW_GEAR_SPRITES.resolve(item.name).base : !!IW_ITEM_SPRITES.resolve(item.id);
-      if (has) return;
+      // Borrowed art fills the card, but the item still needs its own.
+      if (has && !(gear ? lent.gear.indexOf(IW_GEAR_SPRITES.normaliseName(IW_GEAR_SPRITES.splitItemName(item.name).base)) >= 0
+                        : lent.items.indexOf(item.id) >= 0)) return;
       out.push({
         id: item.id,
         name: gear ? IW_GEAR_SPRITES.splitItemName(item.name).base : item.name,
@@ -23038,12 +23099,16 @@ function buildEquippedSetCard(equipped, combatLevel){
     (t.itemFind?iwChip('Item Find', displayWhole(t.itemFind)+'%'):'') +
     (t.goldFind?iwChip('Gold Find', displayWhole(t.goldFind)+'%'):'') +
     (t.gather?iwChip('Gather', displayWhole(t.gather)+'%'):'') +
-    (t.fire?iwChip('Fire', displayWhole(t.fire)+'%'):'') +
-    (t.frost?iwChip('Frost', displayWhole(t.frost)+'%'):'') +
-    (t.lightning?iwChip('Lightning', displayWhole(t.lightning)+'%'):'') +
+    (t.fire?iwChip('Fire', displayWhole(t.fire)):'') +
+    (t.frost?iwChip('Frost', displayWhole(t.frost)):'') +
+    (t.lightning?iwChip('Lightning', displayWhole(t.lightning)):'') +
+    (t.poison?iwChip('Poison', displayWhole(t.poison)):'') +
     (t.xpPerTask?iwChip('XP/task', displayWhole(t.xpPerTask)):'') +
     (t.warfare?iwChip('Warfare', displayWhole(t.warfare)):'') +
-    (equipped.atkPct?iwChip('% ATK', '+'+equipped.atkPct+'%'):'');
+    (equipped.atkPct?iwChip('% ATK', '+'+equipped.atkPct+'%'):'') +
+    Object.keys(IW_MORE_STATS).map(function(k){
+      return t[k] ? iwChip(IW_MORE_STATS[k].label, displayWhole(t[k])+(IW_MORE_STATS[k].pct?'%':'')) : '';
+    }).join('');
   var sockLine = iwSocketSummaryText()
     ? '<div data-ui=gear-set-sub class="gear-set-sub" style="color:var(--teal,#2ec4a0);margin-top:2px;">⬥ '+iwSocketSummaryText()+' (planned)</div>' : '';
   var setLine = equipped.activeSetBonuses && equipped.activeSetBonuses.length
@@ -23077,8 +23142,7 @@ function buildEquippedSetCard(equipped, combatLevel){
 // the "does my current gear beat the goal pick?" view.
 function buildEquippedCompareRows(equipped, combatLevel, goal){
   var g = goal || IW_GEAR_GOAL;
-  var pctGoal = ['itemfind','goldfind','gather','fire','frost','lightning'].indexOf(g) >= 0;
-  var unit = pctGoal ? '%' : '';
+  var unit = iwGoalUnit(g);
   var savedGoal = IW_GEAR_GOAL; IW_GEAR_GOAL = g;
   var rows;
   try{
@@ -23095,7 +23159,7 @@ function buildEquippedCompareRows(equipped, combatLevel, goal){
       var res = iwBestInSlot(slotKey, g, combatLevel, cell ? cell.item : null);
       var wornCell = cell
         ? '<span data-ui=build-equipped-compare-rows-text'+(wornScore?' style="color:var(--teal,#2ec4a0);font-weight:600;"':' style="color:var(--text3)"')+'>'+
-            (wornScore?('+'+wornScore+unit):'—')+'</span>'
+            (wornScore?(iwSigned(wornScore)+unit):'—')+'</span>'
         : '<span data-ui=build-equipped-compare-rows-text style="color:var(--text3)">—</span>';
       var recCell, deltaCell;
       if(res.winner){
@@ -23300,6 +23364,128 @@ if(typeof document !== 'undefined' && !window.__iwGoalDDBound){
   });
 }
 
+// v9.4 — the gear stats the toolkit used to skip. One row per stat, read by
+// the parser, both "Has stat" filters, the Gear goals, every totals list, the
+// import and the Build Lab, so a new one is a new row here. `cap` is the most
+// the game counts over a whole outfit (wiki /item-stats, /steal, /runecrafting).
+var IW_MORE_STATS = {
+  hp:           { label: 'Health', group: 'More stats' },
+  atkPct:       { label: '% ATK', pct: true, api: 'attackPercent', group: 'More stats' },
+  steal:        { label: 'Steal', pct: true, cap: 1, api: 'stealChancePercent', group: 'More stats' },
+  bonusEnhance: { label: 'Bonus Enhance', pct: true, api: 'bonusEnhanceChancePercent', group: 'Crafting' },
+  bonusBrew:    { label: 'Bonus Brew', pct: true, api: 'bonusBrewChancePercent', group: 'Crafting' },
+  bonusEnchant: { label: 'Bonus Enchant', pct: true, api: 'bonusEnchantChancePercent', group: 'Crafting' },
+  bonusBuild:   { label: 'Bonus Build', pct: true, api: 'bonusBuildChancePercent', group: 'Crafting' }
+};
+['Mining','Gathering','Woodcutting','Smithing','Tailoring','Alchemy','Jewelcrafting','Spellcrafting','Construction'].forEach(function(n){
+  IW_MORE_STATS['level' + n] = { label: n + ' Level', group: 'Skill levels' };
+});
+[['Echo',10],['Arcana',30],['Focus',15],['Resonance',30]].forEach(function(r){
+  IW_MORE_STATS['rune' + r[0]] = { label: r[0], pct: true, cap: r[1], api: 'rune' + r[0] + 'Percent', group: 'Runecrafting (not live yet)' };
+});
+Object.keys(IW_MORE_STATS).forEach(function(k){
+  var m = IW_MORE_STATS[k];
+  m.re = m.group === 'Skill levels' ? new RegExp('\\b' + m.label + ' ([+-]?\\d+)', 'i')
+    : new RegExp('([+-]?\\d+(?:\\.\\d+)?)%\\s*' + m.label.replace(/^% /, '') + '\\b', 'i');
+});
+
+/** iwSigned(-5) → '-5', iwSigned(5) → '+5'. */
+function iwSigned(v){ return (v >= 0 ? '+' : '') + v; }
+/** iwMoreStatText('steal', 1) → '+1% Steal'. */
+function iwMoreStatText(key, v){
+  return iwSigned(v) + (IW_MORE_STATS[key].pct ? '%' : '') + ' ' + IW_MORE_STATS[key].label;
+}
+/** The unit a Gear goal's score is printed with. Resists are flat numbers. */
+function iwGoalUnit(goal){
+  return ['itemfind','goldfind','gather'].indexOf(goal) >= 0 || (IW_MORE_STATS[goal] || {}).pct ? '%' : '';
+}
+/** One stat over a set of worn items, for figures the profile may not send. */
+function iwWornStat(equipped, key){
+  var n = Object.keys(equipped || {}).reduce(function(sum, slot){
+    var row = iwResolveDbItem(equipped[slot]);
+    return sum + (row ? iwParseGearStats(row)[key] : 0);
+  }, 0);
+  return Math.max(0, Math.min((IW_MORE_STATS[key] || {}).cap || Infinity, n));
+}
+
+/** The game's own Gear Score: the weights of its client (read 2026-12-31),
+    which reproduce the wiki's published scores (suite AJ). Steal's 40 is only
+    in the client; the wiki's table leaves it out. */
+var IW_GEAR_SCORE = { atk:1, def:1, hp:.5, xpPerTask:1, goldFind:1.5, itemFind:1.5, gather:.75, fire:1, frost:1,
+  lightning:1, poison:1, warfare:1, atkPct:16, steal:40, bonusEnhance:1.5, bonusBrew:1.5, bonusEnchant:1.5, bonusBuild:1.5 };
+function iwGearScore(item){
+  var stats = iwParseGearStats(item), lvl = iwGearUpgradeLevelFromName(item.name), add = null;
+  // The game scores an upgraded piece's set share as printed (rounded up).
+  if (lvl && iwIsTailoringArmourRecord(item)) add = Object.assign({}, stats, iwTailoringModeledStats(item, true));
+  else if (lvl && (iwIsSmithedCombatRecord(item) || iwIsWardedShieldRecord(item))) {
+    var exact = iwSmithingEnhancementStats(item.tier, lvl, false), shown = iwSmithingEnhancementStats(item.tier, lvl, true);
+    add = Object.assign({}, stats);
+    Object.keys(shown).forEach(function(k){ add[k] += shown[k] - exact[k]; });
+  }
+  stats = add || stats;
+  return Math.round(Object.keys(stats).reduce(function(n, k){
+    return n + (Number(stats[k]) || 0) * (IW_GEAR_SCORE[k] || (/^level[A-Z]/.test(k) ? 5 : 0));
+  }, 0));
+}
+
+/** The two belts whose stats are the charms the player put on them. */
+var IW_CHARM_BELTS = { combat_belt:'combat', artisan_belt:'artisan' };
+var IW_CHARMS_OFF = false;
+/** Run fn as if the player had no charms. */
+function iwWithoutCharms(fn){
+  var saved = IW_CHARMS_OFF;
+  IW_CHARMS_OFF = true;
+  try { return fn(); } finally { IW_CHARMS_OFF = saved; }
+}
+/** The player's own charms on one kind of belt, as the profile's beltShowcase
+    lists them. A belt not worn comes from the Belt Planner, unless that still
+    shows its example. */
+function iwCharmShowcase(kind){
+  var worn = (window.IWProfile || {}).beltShowcase;
+  if (worn && worn.kind === kind && (worn.numbers || worn.gatherNumbers || worn.craftNumbers)) return worn;
+  try {
+    var plan = JSON.parse(localStorage.getItem('iwBeltPlanV1')), belt = plan.belts[kind], craft = {};
+    if (plan.example[kind]) return {};
+    var o = window.iwBeltPlan.compute(kind, belt), t = Object.assign({}, o.idle, o.totals);
+    ['smithing', 'alchemy', 'spellcrafting', 'construction'].forEach(function(k){
+      craft[k] = window.iwBeltPlan.compute(kind, belt, { skill:k }).totals.craftChance;
+    });
+    return { numbers:Object.assign({}, t, { atkPercent:t.crit, xpPerFight:t.combatXpTask, itemFind:t.combatItemFind }), gatherNumbers:t, craftNumbers:craft };
+  } catch(e){ return {}; }   // no plan saved yet
+}
+/** Those charms as gear stats, only the ones that give something. An Artisan's
+    Belt has fight numbers only when a Warrior's Belt charm echoes through it.
+    shortcut: charms keep the strength they have now, whatever combat level is
+    chosen; the profile gives totals only. */
+function iwCharmStats(kind){
+  if (IW_CHARMS_OFF) return {};
+  var sc = iwCharmShowcase(kind), n = sc.numbers || {}, g = sc.gatherNumbers || {}, c = sc.craftNumbers || {}, out = {};
+  // Profiles saved before 2026-11-30 call % ATK crit, at twice the number.
+  var all = { atk:n.atk, def:n.def, hp:Math.round(Number(n.hp) || 0), atkPct:n.atkPercent == null ? n.crit / 2 : n.atkPercent,
+    xpPerTask:Math.max(Number(n.xpPerFight) || 0, Number(g.xpTask) || 0), itemFind:Math.max(Number(n.itemFind) || 0, Number(g.itemFind) || 0),
+    gather:g.doubleGather, fire:n.fireResist, frost:n.frostResist, lightning:n.lightningResist,
+    // Bonus Craft adds to all four; the game shows Enhance with its Smithing figure.
+    bonusEnhance:c.smithing, bonusBrew:c.alchemy, bonusEnchant:c.spellcrafting, bonusBuild:c.construction };
+  Object.keys(all).forEach(function(k){ var v = Math.round(Number(all[k]) * 100) / 100; if (v) out[k] = v; });
+  return out;
+}
+/** iwParseGearStats() plus the player's charms on the two charm belts, whose
+    rows carry no stats. For scoring and showing gear only: the XP and gather
+    tools already count the worn belt (iwBeltShowcaseStat). */
+function iwGearStats(item){
+  var s = iwParseGearStats(item), kind = item && IW_CHARM_BELTS[item.id];
+  if (kind) { var add = iwCharmStats(kind); Object.keys(add).forEach(function(k){ s[k] += add[k]; }); }
+  return s;
+}
+/** What a belt's % ATK is worth to this character, in ATK. shortcut: a share of
+    the ATK they have now (their level and worn gear when the profile sends
+    none), not of the loadout being built; the Build Lab does that exactly. */
+function iwCharmAtk(pct){
+  var p = window.IWProfile || {}, now = Number((p.combatStats || {}).atk) ||
+    3 + Math.floor(1.55 * (Number(appState.combatLevel) || 0)) + iwWornStat(p.equipped, 'atk');
+  return Math.round(now * pct / 100);
+}
+
 // Normalize every equipment stat used by Gear scoring.
 // Structured fields win; free text is a fallback. "Elemental Resists +N"
 // (called "All Resists" before December 2026; both are read) expands
@@ -23408,6 +23594,13 @@ function iwParseGearStats(item){
     }
   } catch(e){}
 
+  // Stats the feed gives no column (Health aside): set last, because the
+  // Tailoring model above replaces `out`.
+  Object.keys(IW_MORE_STATS).forEach(function(k){
+    out[k] = k === 'hp' ? firstNum(item.hp) || 0 : k === 'atkPct' ? iwItemAtkPct(item) : txtNum(IW_MORE_STATS[k].re);
+  });
+  // Never part of "Elemental Resists", and it exists only in the effect text.
+  out.poison = txtNum(/poison\s+resist\s*\+(\d+(?:\.\d+)?)/i) || txtNum(/\+(\d+(?:\.\d+)?)%?\s*poison\s+resist/i);
   return out;
 }
 
@@ -23427,8 +23620,33 @@ var IW_STAT_FILTERS = {
   warfare:   { label: 'Warfare' },
   fire:      { label: 'Fire Resist' },
   frost:     { label: 'Frost Resist' },
-  lightning: { label: 'Lightning Resist' }
+  lightning: { label: 'Lightning Resist' },
+  poison:    { label: 'Poison Resist' },
+  gearScore: { label: 'Gear Score', group: 'More stats' }
 };
+Object.assign(IW_STAT_FILTERS, IW_MORE_STATS);
+// The page spells out the first eleven filters and goals; the rest follow the
+// table. Runs while the page loads, before saved choices are restored.
+(function(){
+  var groups = {};
+  Object.keys(IW_STAT_FILTERS).forEach(function(k){
+    var g = IW_STAT_FILTERS[k].group;
+    if(g) (groups[g] = groups[g] || []).push(k);
+  });
+  var goals = document.querySelector('#gn-goal-dd .iw-dd-panel');
+  Object.keys(groups).forEach(function(g){
+    ['idb-stat-select', 'gn-search-stat'].forEach(function(id){
+      var sel = document.getElementById(id);
+      if(sel) sel.insertAdjacentHTML('beforeend', '<optgroup label="' + g + '">' + groups[g].map(function(k){
+        return '<option value="' + k + '">' + IW_STAT_FILTERS[k].label + '</option>';
+      }).join('') + '</optgroup>');
+    });
+    if(goals) goals.insertAdjacentHTML('beforeend', '<div class="tc-text-3" style="padding:8px 10px 2px;font-size:11px;">' + g + '</div>' +
+      groups[g].filter(function(k){ return IW_MORE_STATS[k]; }).map(function(k){
+        return '<button type="button" class="iw-dd-opt" data-val="' + k + '" onclick="gnPickGoal(\'' + k + '\')">' + IW_MORE_STATS[k].label + '</button>';
+      }).join(''));
+  });
+})();
 // Per record object. A live items.json refresh builds new objects, so a
 // stale entry can never be read back; it is simply never looked up again.
 var IW_STAT_FILTER_CACHE = (typeof WeakMap === 'function') ? new WeakMap() : null;
@@ -23448,7 +23666,7 @@ function iwItemStatValue(item, key){
   if(cat !== 'Equipment') return 0;
   var stats = IW_STAT_FILTER_CACHE && IW_STAT_FILTER_CACHE.get(item);
   if(!stats){
-    try { stats = iwParseGearStats(item); } catch(e){ stats = {}; }
+    try { stats = Object.assign({}, iwParseGearStats(item), { gearScore: iwGearScore(item) }); } catch(e){ stats = {}; }
     if(IW_STAT_FILTER_CACHE) IW_STAT_FILTER_CACHE.set(item, stats);
   }
   var v = Number(stats[key]);
@@ -23460,7 +23678,7 @@ function iwItemStatText(item, key){
   var v = iwItemStatValue(item, key);
   if(!(v > 0)) return '';
   var meta = IW_STAT_FILTERS[key];
-  return '+' + (Math.round(v * 100) / 100) + (meta.pct ? '%' : '') + ' ' + meta.label;
+  return (key === 'gearScore' ? '' : '+') + (Math.round(v * 100) / 100) + (meta.pct ? '%' : '') + ' ' + meta.label;
 }
 
 // Score an item for the current goal (higher = better fit).
@@ -23475,6 +23693,7 @@ function iwGoalScore(stats){
     case 'fire':      return stats.fire;
     case 'frost':     return stats.frost;
     case 'lightning': return stats.lightning;
+    case 'poison':    return stats.poison || 0;
     // ZONE COMBAT (v36.2, Phase 3, decision D-2): Warfare-dominant with
     // ATK+DEF tiebreaker. The ×1000 weight guarantees any Warfare piece
     // beats any non-Warfare piece, while slots with no Warfare option
@@ -23482,13 +23701,13 @@ function iwGoalScore(stats){
     // instead of a zero-score tie.
     case 'zonecombat': return (stats.warfare||0)*1000 + stats.atk + stats.def;
     case 'balanced':
-    default:          return stats.atk + stats.def;
+    default:          return IW_MORE_STATS[IW_GEAR_GOAL] ? stats[IW_GEAR_GOAL] || 0 : stats.atk + stats.def;
   }
 }
 function iwGoalLabel(){
   return ({balanced:'Balanced (ATK/DEF)',attack:'Attack',defence:'Defence',itemfind:'Item Find',
     goldfind:'Gold Find',gather:'Gather Chance',xptask:'XP per Task',fire:'Fire Resist',frost:'Frost Resist',
-    lightning:'Lightning Resist',zonecombat:'Zone Combat (Warfare)'})[IW_GEAR_GOAL] || 'Attack';
+    lightning:'Lightning Resist',poison:'Poison Resist',zonecombat:'Zone Combat (Warfare)'})[IW_GEAR_GOAL] || (IW_MORE_STATS[IW_GEAR_GOAL] || {}).label || 'Attack';
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -25940,7 +26159,7 @@ var IW_CLOAK_UPGRADE_STAT = {
   'double gather chance':'gather', 'gather chance':'gather', 'gather':'gather',
   'item find':'itemFind', 'gold find':'goldFind',
   'fire resist':'fire', 'frost resist':'frost', 'lightning resist':'lightning',
-  'warfare':'warfare'
+  'poison resist':'poison', 'warfare':'warfare'
 };
 
 /**
@@ -26397,7 +26616,8 @@ function iwScoreItem(item, slot, goal){
   var savedGoal = IW_GEAR_GOAL;
   if (goal) IW_GEAR_GOAL = goal;
   try {
-    var stats = iwParseGearStats(item);
+    var stats = iwGearStats(item);
+    if (item && IW_CHARM_BELTS[item.id] && stats.atkPct) stats.atk += iwCharmAtk(stats.atkPct);
     var goalValue = iwGoalScore(stats);
     var atk = stats.atk, def = stats.def;
     var combatValue = (IW_GEAR_GOAL === 'zonecombat')
@@ -26534,6 +26754,7 @@ function iwNormaliseSocketStatLabel(label){
     'fire resist':'fire', 'fire resistance':'fire',
     'frost resist':'frost', 'frost resistance':'frost',
     'lightning resist':'lightning', 'lightning resistance':'lightning',
+    'poison resist':'poison', 'poison resistance':'poison',
     'xp task':'xpPerTask', 'xp per task':'xpPerTask', 'experience':'xpPerTask',
     'gold find':'goldFind', 'item find':'itemFind',
     '2x gather chance':'gather', '2x gather':'gather',
@@ -26824,7 +27045,9 @@ function iwAutofillSockets(){
       }
       rec.locked = TIER_LVL[rec.tier]>jc0;
     }
-    note = (IW_GEAR_GOAL==='zonecombat')
+    note = (IW_GEAR_GOAL==='poison' || IW_MORE_STATS[IW_GEAR_GOAL])
+      ? 'No Cut Gem grants '+iwGoalLabel()+' — auto-filled the best ATK gem instead.'
+      : (IW_GEAR_GOAL==='zonecombat')
       ? 'No Cut Gem grants Warfare — auto-filled the best ATK gem instead '+
         '(ATK is the Zone Combat tiebreaker). Pick a resist gem manually if you prefer.'
       : 'No Cut Gem grants DEF (by design) — auto-filled the best ATK gem instead. '+
@@ -27678,8 +27901,7 @@ function buildGoalLoadoutCard(loadout, combatLevel){
   // legitimate atk+def score, same as every other goal), so there was
   // never a real reason for the CARD alone to hide it.
   if(!loadout) return '';
-  var pctGoal = ['itemfind','goldfind','gather'].indexOf(loadout.goal) >= 0;
-  var unit = pctGoal ? '%' : '';
+  var unit = iwGoalUnit(loadout.goal);
   // Whole-loadout optimizer note (classic + Tailoring + special sets).
   var setNote = (typeof iwLoadoutSetNoteHtml === 'function')
     ? iwLoadoutSetNoteHtml(loadout, unit)
@@ -27734,8 +27956,7 @@ function buildGoalLoadoutCard(loadout, combatLevel){
  * (passed in via `loadout` = null).
  */
 function buildDetailRows(current, next, loadout) {
-  var pctGoal = loadout && ['itemfind','goldfind','gather'].indexOf(loadout.goal) >= 0;
-  var unit = pctGoal ? '%' : '';
+  var unit = loadout ? iwGoalUnit(loadout.goal) : '';
   return SLOT_ORDER.map(slotKey => {
     const meta        = SLOT_META[slotKey];
     const curSlot     = current ? current.slots[slotKey] : null;
@@ -28853,18 +29074,18 @@ const GOAL_SIDEGRADE_EPS = 0.03; // 3% — the middle of the agreed 2–5% band
 /** Stats considered "notable" if non-zero and not already the goal's own
     stat — these are what can earn a losing item a DOWNGRADE listing. */
 var GOAL_SECONDARY_STATS = [
-  ['fire', 'Fire Resist', '%'], ['frost', 'Frost Resist', '%'], ['lightning', 'Lightning Resist', '%'],
+  ['fire', 'Fire Resist', ''], ['frost', 'Frost Resist', ''], ['lightning', 'Lightning Resist', ''], ['poison', 'Poison Resist', ''],
   ['itemFind', 'Item Find', '%'], ['goldFind', 'Gold Find', '%'], ['gather', '2\u00d7 Gather', '%'],
   ['xpPerTask', 'XP/task', ''], ['warfare', 'Warfare', '']
-];
+].concat(Object.keys(IW_MORE_STATS).map(function(k){ return [k, IW_MORE_STATS[k].label, IW_MORE_STATS[k].pct ? '%' : '']; }));
 
 function taskGoalNotableSecondary(stats, goalStatKey){
   var out = [];
   GOAL_SECONDARY_STATS.forEach(function(row){
     var key = row[0];
-    if (key === goalStatKey) return;   // that's the goal stat itself, not "secondary"
+    if (key === goalStatKey || key === IW_GEAR_GOAL) return;   // that's the goal stat itself, not "secondary"
     var v = stats[key];
-    if (v) out.push({ key: key, label: row[1], value: v, unit: row[2] });
+    if (v > 0) out.push({ key: key, label: row[1], value: v, unit: row[2] });
   });
   return out;
 }
@@ -28915,7 +29136,7 @@ function taskGoalAlternatives(slot, combatLevel){
           return;
         }
       }
-      var stats = iwParseGearStats(r);
+      var stats = iwGearStats(r);
       var secondary = taskGoalNotableSecondary(stats, goalStatKey);
       if (secondary.length) down.push({ item: r, score: s, verdict: 'downgrade', secondary: secondary });
       // Else: strictly worse on the goal stat with nothing else to offer
@@ -30332,6 +30553,7 @@ function renderItemCard(item) {
   const statsItems = [];
   if (item.atk       != null) statsItems.push(`<div data-ui=idb-req-item class="idb-req-item"><div data-ui=req-lbl class="req-lbl">⚔️ ATK</div><div data-ui=req-val class="req-val">${item.atk}</div></div>`);
   if (item.def       != null) statsItems.push(`<div data-ui=idb-req-item class="idb-req-item"><div data-ui=req-lbl class="req-lbl">🛡️ DEF</div><div data-ui=req-val class="req-val">${item.def}</div></div>`);
+  if (item.hp        != null) statsItems.push(`<div data-ui=idb-req-item class="idb-req-item"><div data-ui=req-lbl class="req-lbl">❤️ HP</div><div data-ui=req-val class="req-val">${item.hp}</div></div>`);
   if (item.xpPerTask != null) statsItems.push(`<div data-ui=idb-req-item class="idb-req-item"><div data-ui=req-lbl class="req-lbl">✨ XP/Task</div><div data-ui=req-val class="req-val">${item.xpPerTask}</div></div>`);
   if (item.dblGather != null) statsItems.push(`<div data-ui=idb-req-item class="idb-req-item"><div data-ui=req-lbl class="req-lbl">🌿 2× Gather</div><div data-ui=req-val class="req-val">${item.dblGather}%</div></div>`);
   if (item.itemFind  != null) statsItems.push(`<div data-ui=idb-req-item class="idb-req-item"><div data-ui=req-lbl class="req-lbl">🔎 Item Find</div><div data-ui=req-val class="req-val">${item.itemFind}%</div></div>`);
@@ -30347,6 +30569,8 @@ function renderItemCard(item) {
   if (typeof iwExtraStatRows === 'function') iwExtraStatRows(item).forEach(function (r) {
     statsItems.push(`<div data-ui=idb-req-item class="idb-req-item"><div data-ui=req-lbl class="req-lbl">${r.icon} ${esc(r.label)}</div><div data-ui=req-val class="req-val">${esc(r.value)}</div></div>`);
   });
+  const gearScore = iwItemStatValue(item, 'gearScore');
+  if (gearScore) statsItems.push(`<div data-ui=idb-req-item class="idb-req-item"><div data-ui=req-lbl class="req-lbl">🏅 Gear Score</div><div data-ui=req-val class="req-val">${gearScore}</div></div>`);
   if (item.specialEffect) statsItems.push(`<div data-ui=idb-req-item class="idb-req-item"><div data-ui=req-lbl class="req-lbl">⭐ Special</div><div data-ui=req-val class="req-val req-val--sm">${esc(item.specialEffect)}</div></div>`);
   const statsSection = statsItems.length
     ? `<div data-ui=item-card-content><div data-ui=idb-section-title class="idb-section-title">Stats</div><div data-ui=idb-req-grid class="idb-req-grid">${statsItems.join('')}</div></div>`
@@ -30636,7 +30860,7 @@ const IW_TIP_ELEMENTS = [
   { word: 'fire',      icon: '\uD83D\uDD25', label: 'Fire Resist',      cls: 'fire'  },
   { word: 'frost',     icon: '\u2744\uFE0F', label: 'Frost Resist',     cls: 'frost' },
   { word: 'lightning', icon: '\u26A1',       label: 'Lightning Resist', cls: 'storm' },
-  // Shown, never scored: it only matters in zones 28+, which are not open.
+  // Only matters in zones 28+.
   { word: 'poison',    icon: '\u2620\uFE0F', label: 'Poison Resist',    cls: '' },
 ];
 
@@ -30778,6 +31002,12 @@ function iwExtraStatRows(item) {
   const steal = /(\d+(?:\.\d+)?)%\s+steal\b/i.exec(text);
   if (steal) add('\uD83E\uDDE4', 'Steal', fmt(steal[1], true), 'proc');
 
+  // The four rune stats on cache gear. Runecrafting is not in the game yet.
+  Object.keys(IW_MORE_STATS).forEach(function (k) {
+    const m = /^rune/.test(k) && IW_MORE_STATS[k].re.exec(text);
+    if (m) add('\uD83D\uDD2E', IW_MORE_STATS[k].label, fmt(Number(m[1]), true) + ' (not live yet)', 'proc');
+  });
+
   // "+14% Enhance Chance" — the Grimsby signature family.
   const chanceRe = /\+?(\d+)\s*%\s*([a-z]+)\s+chance/gi;
   let c;
@@ -30842,6 +31072,9 @@ function iwTipRender(item) {
   // before the value rows, so the grid still reads combat → utility →
   // worth. See iwExtraStatRows for where these numbers come from.
   iwExtraStatRows(item).forEach(r => push(r.icon + ' ' + esc(r.label), esc(r.value), r.cls));
+
+  const score = iwItemStatValue(item, 'gearScore');
+  if (score) push('\uD83C\uDFC5 Gear Score', score);
 
   const value = [];
   if (item.baseValue    !== undefined) value.push(['\uD83D\uDCB0 Base value', item.baseValue.toLocaleString() + 'g', 'amber']);
@@ -31703,6 +31936,7 @@ function iwItemRef(nameOrItem, label, opts) {
         fire      : /fire resist/i,
         frost     : /frost resist/i,
         lightning : /lightning resist/i,
+        poison    : /poison resist/i,
         itemFind  : /item find/i,
         goldFind  : /gold find/i,
         warfare   : /warfare/i,
@@ -31719,7 +31953,7 @@ function iwItemRef(nameOrItem, label, opts) {
           var txt = (r.desc || '') + ' ' + (r.specialEffect || '');
           if (!PROBES[stat].test(txt)) return;
           mentions++;
-          if (iwParseGearStats(r)[stat] > 0) parsed++;
+          if (iwParseGearStats(r)[stat]) parsed++;   // cache gear can lower a stat
         });
         if (mentions && !parsed) {
           warn.push(stat + ': ' + mentions + ' row(s) mention it but the parser ' +
@@ -36504,21 +36738,26 @@ function syncCombatLevel(val) {
     // Plans are excluded. A separate live-profile audit below compares these
     // independently-modelled totals with IdleWorlds combatStats.
     var hasAccessory = t.xpPerTask || t.itemFind || t.goldFind || t.gather ||
-                       t.fire || t.frost || t.lightning || t.warfare || equipped.atkPct;
+                       t.fire || t.frost || t.lightning || t.poison || t.warfare || equipped.atkPct ||
+                       Object.keys(IW_MORE_STATS).some(function(k){ return t[k]; });
     if (hasAccessory) {
       html += '<div data-ui=gn-section-head class="gn-section-head">Current Equipment Totals</div>';
       if (t.xpPerTask)  html += row('XP per Task',        '+' + displayWhole(t.xpPerTask), false);
       if (t.itemFind)   html += row('Item Find',          '+' + displayWhole(t.itemFind)  + '%', false);
       if (t.goldFind)   html += row('Gold Find',          '+' + displayWhole(t.goldFind)  + '%', false);
       if (t.gather)     html += row('2x Gather Chance',   '+' + displayWhole(t.gather)    + '%', false);
-      if (t.fire)       html += row('Fire Resist',        '+' + displayWhole(t.fire)      + '%', false);
-      if (t.frost)      html += row('Frost Resist',       '+' + displayWhole(t.frost)     + '%', false);
-      if (t.lightning)  html += row('Lightning Resist',   '+' + displayWhole(t.lightning) + '%', false);
+      if (t.fire)       html += row('Fire Resist',        '+' + displayWhole(t.fire),            false);
+      if (t.frost)      html += row('Frost Resist',       '+' + displayWhole(t.frost),           false);
+      if (t.lightning)  html += row('Lightning Resist',   '+' + displayWhole(t.lightning),       false);
+      if (t.poison)     html += row('Poison Resist',      '+' + displayWhole(t.poison),          false);
       if (t.warfare)    html += row('Warfare',            '+' + displayWhole(t.warfare),         false);
-      // Display-only (iwItemAtkPct): multiplies total ATK, never scored.
+      // Multiplies total ATK (iwItemAtkPct); not in `totals`.
       if (equipped.atkPct)
-        html += row('% ATK <span class="tc-text-3" style="font-size:11px">(on total ATK &middot; not scored)</span>',
+        html += row('% ATK <span class="tc-text-3" style="font-size:11px">(on total ATK)</span>',
                     '+' + equipped.atkPct + '%', false);
+      Object.keys(IW_MORE_STATS).forEach(function(k){
+        if (t[k]) html += row(IW_MORE_STATS[k].label, '+' + displayWhole(t[k]) + (IW_MORE_STATS[k].pct ? '%' : ''), false);
+      });
     }
 
     if(equipped.activeSetBonuses && equipped.activeSetBonuses.length){
@@ -36532,9 +36771,9 @@ function syncCombatLevel(val) {
         if(bs.itemFind) bits.push('Item Find +'+displayWhole(bs.itemFind)+'%');
         if(bs.goldFind) bits.push('Gold Find +'+displayWhole(bs.goldFind)+'%');
         if(bs.gather) bits.push('Gather +'+displayWhole(bs.gather)+'%');
-        if(bs.fire) bits.push('Fire +'+displayWhole(bs.fire)+'%');
-        if(bs.frost) bits.push('Frost +'+displayWhole(bs.frost)+'%');
-        if(bs.lightning) bits.push('Lightning +'+displayWhole(bs.lightning)+'%');
+        if(bs.fire) bits.push('Fire +'+displayWhole(bs.fire));
+        if(bs.frost) bits.push('Frost +'+displayWhole(bs.frost));
+        if(bs.lightning) bits.push('Lightning +'+displayWhole(bs.lightning));
         if(bs.warfare) bits.push('Warfare +'+displayWhole(bs.warfare));
         html += row(active.label+' ('+active.pieces+' pieces)', bits.join(' · ') || 'Active', true);
       });
@@ -36564,7 +36803,8 @@ function syncCombatLevel(val) {
       fire:      { label:'Fire Resist',        order:6 },
       frost:     { label:'Frost Resist',       order:7 },
       lightning: { label:'Lightning Resist',   order:8 },
-      warfare:   { label:'Warfare',            order:9 }
+      poison:    { label:'Poison Resist',      order:9 },
+      warfare:   { label:'Warfare',            order:10 }
     };
 
     function enhEsc(value) {
@@ -36749,14 +36989,19 @@ function syncCombatLevel(val) {
           ['Item Find','itemFind',cs.itemFindPercent,true],
           ['Gold Find','goldFind',cs.goldFindPercent,true],
           ['2x Gather Chance','gather',cs.doubleGatherChancePercent,true],
-          ['Fire Resist','fire',cs.fireResist,true],
-          ['Frost Resist','frost',cs.frostResist,true],
-          ['Lightning Resist','lightning',cs.lightningResist,true]
-        ];
+          ['Fire Resist','fire',cs.fireResist,false],
+          ['Frost Resist','frost',cs.frostResist,false],
+          ['Lightning Resist','lightning',cs.lightningResist,false],
+          ['Poison Resist','poison',cs.poisonResist,false]
+        ].concat(['steal','bonusEnhance','bonusBrew','bonusEnchant','bonusBuild'].map(function(k){
+          return [IW_MORE_STATS[k].label, k, cs[IW_MORE_STATS[k].api], true];
+        }));
+        // The game sends these four without the belt and adds it on its own page.
+        var beltKind=IW_CHARM_BELTS[((equipped.slots.belt||{}).db||{}).id], belt=beltKind?iwCharmStats(beltKind):{};
         var auditRows=''; mismatches=0;
         checks.forEach(function(c){
           if(c[2]==null || !isFinite(Number(c[2]))) return;
-          var model=Number(t[c[1]]||0), live=Number(c[2]);
+          var model=Number(t[c[1]]||0), live=Number(c[2])+(/^(xpPerTask|itemFind|gather|bonus)/.test(c[1])&&belt[c[1]]||0);
           if(Math.abs(model)<0.000001 && Math.abs(live)<0.000001) return;
           var diff=live-model;
           if(Math.abs(diff)>0.000001) mismatches++;
@@ -36929,7 +37174,7 @@ function syncCombatLevel(val) {
   }
 
   function gnGoalValueText(item) {
-    var stats = (typeof iwParseGearStats === 'function') ? iwParseGearStats(item) : {};
+    var stats = (typeof iwGearStats === 'function') ? iwGearStats(item) : {};
     var number = function(value) {
       var n = Number(value) || 0;
       return Math.abs(n - Math.round(n)) < 0.000001
@@ -36943,14 +37188,15 @@ function syncCombatLevel(val) {
       case 'goldfind':  return '+' + number(stats.goldFind) + '% Gold Find';
       case 'gather':    return '+' + number(stats.gather) + '% Gather';
       case 'xptask':    return 'XP +' + number(stats.xpPerTask) + '/task';
-      case 'fire':      return '+' + number(stats.fire) + '% Fire Resist';
-      case 'frost':     return '+' + number(stats.frost) + '% Frost Resist';
-      case 'lightning': return '+' + number(stats.lightning) + '% Lightning Resist';
+      case 'fire':      return '+' + number(stats.fire) + ' Fire Resist';
+      case 'frost':     return '+' + number(stats.frost) + ' Frost Resist';
+      case 'lightning': return '+' + number(stats.lightning) + ' Lightning Resist';
+      case 'poison':    return '+' + number(stats.poison) + ' Poison Resist';
       case 'zonecombat':
         return stats.warfare
           ? '+' + number(stats.warfare) + ' Warfare'
           : 'ATK ' + number(stats.atk) + ' · DEF ' + number(stats.def);
-      default: return '';
+      default: return IW_MORE_STATS[GN_GOAL] ? iwMoreStatText(GN_GOAL, stats[GN_GOAL]) : '';
     }
   }
 
@@ -37004,8 +37250,8 @@ function syncCombatLevel(val) {
     var goalLabel = ({
       attack:'Attack', defence:'Defence', zonecombat:'Zone Combat', itemfind:'Item Find',
       goldfind:'Gold Find', gather:'Gather Chance', xptask:'XP per Task',
-      fire:'Fire Resist', frost:'Frost Resist', lightning:'Lightning Resist'
-    })[GN_GOAL] || 'Attack';
+      fire:'Fire Resist', frost:'Frost Resist', lightning:'Lightning Resist', poison:'Poison Resist'
+    })[GN_GOAL] || (IW_MORE_STATS[GN_GOAL] || {}).label || 'Attack';
     var groups = [];
     var optimizedLoadout = gnGetSetAwareLoadout();
     var savedGoal = (typeof IW_GEAR_GOAL !== 'undefined') ? IW_GEAR_GOAL : 'attack';
@@ -37258,14 +37504,16 @@ function syncCombatLevel(val) {
         var statParts = [];
         if (cell.stats.atk)      statParts.push('ATK ' + ttStat('atk'));
         if (cell.stats.def)      statParts.push('DEF ' + ttStat('def'));
-        if (cell.stats.xpPerTask)statParts.push('XP +' + ttStat('xpPerTask') + '/task');
-        if (cell.stats.itemFind) statParts.push('Item Find +' + ttStat('itemFind') + '%');
-        if (cell.stats.goldFind) statParts.push('Gold Find +' + ttStat('goldFind') + '%');
-        if (cell.stats.gather)   statParts.push('Gather +' + ttStat('gather') + '%');
-        if (cell.stats.fire)     statParts.push('Fire Resist +' + ttStat('fire') + '%');
-        if (cell.stats.frost)    statParts.push('Frost Resist +' + ttStat('frost') + '%');
-        if (cell.stats.lightning)statParts.push('Lightning Resist +' + ttStat('lightning') + '%');
+        if (cell.stats.xpPerTask)statParts.push('XP ' + iwSigned(ttStat('xpPerTask')) + '/task');
+        if (cell.stats.itemFind) statParts.push('Item Find ' + iwSigned(ttStat('itemFind')) + '%');
+        if (cell.stats.goldFind) statParts.push('Gold Find ' + iwSigned(ttStat('goldFind')) + '%');
+        if (cell.stats.gather)   statParts.push('Gather ' + iwSigned(ttStat('gather')) + '%');
+        if (cell.stats.fire)     statParts.push('Fire Resist +' + ttStat('fire'));
+        if (cell.stats.frost)    statParts.push('Frost Resist +' + ttStat('frost'));
+        if (cell.stats.lightning)statParts.push('Lightning Resist +' + ttStat('lightning'));
+        if (cell.stats.poison)   statParts.push('Poison Resist +' + ttStat('poison'));
         if (cell.stats.warfare)  statParts.push('Warfare +' + ttStat('warfare'));
+        Object.keys(IW_MORE_STATS).forEach(function(k){ if (cell.stats[k]) statParts.push(iwMoreStatText(k, cell.stats[k])); });
         if (statParts.length) html += '<div data-ui=gn-tt-stats-line class="gn-tt-stats-line">' + statParts.join(' &nbsp;·&nbsp; ') + '</div>';
 
         // Cloak Upgrade stats are shown on their own line, attributed as
@@ -37804,12 +38052,12 @@ function syncCombatLevel(val) {
   var API_STAT = {
     attackBonus:'atk', defenseBonus:'def', hpBonus:'hp', xpTaskBonus:'xpPerTask',
     goldFindPercent:'goldFind', itemFindPercent:'itemFind', doubleGatherChancePercent:'gather',
-    fireResist:'fire', frostResist:'frost', lightningResist:'lightning'
+    fireResist:'fire', frostResist:'frost', lightningResist:'lightning', poisonResist:'poison'
   };
   var STAT_LABEL = {
     atk:'ATK', def:'DEF', hp:'HP', xpPerTask:'XP per Task', goldFind:'Gold Find',
     itemFind:'Item Find', gather:'2x Gather Chance', fire:'Fire Resist',
-    frost:'Frost Resist', lightning:'Lightning Resist'
+    frost:'Frost Resist', lightning:'Lightning Resist', poison:'Poison Resist'
   };
   var PCT_STAT = { goldFind:1, itemFind:1, gather:1 };
   // Per-copy fields: the inventory row wins, its itemVariants row fills gaps.
@@ -38025,6 +38273,11 @@ function syncCombatLevel(val) {
     if (it.hp != null) it.statLines.push('HP +' + it.hp);
     if (it.xp != null) it.statLines.push('XP +' + it.xp + '/task');
     if (it.skillBonusSkill) it.statLines.push(cap(it.skillBonusSkill) + ' Level +' + it.skillBonusValue);
+    if (def) Object.keys(IW_MORE_STATS).forEach(function(k){
+      var v = num(def[IW_MORE_STATS[k].api]);
+      if (v) it.statLines.push(iwMoreStatText(k, v).replace('% %', '% '));
+    });
+    if (def && num(def.poisonResist)) it.statLines.push('Poison Resist +' + num(def.poisonResist));
     if (sockets > 0) it.statLines.push(sockets + (sockets === 1 ? ' Socket' : ' Sockets'));
 
     // Ownership as of this player.json, recorded on the item so the summary
@@ -38096,7 +38349,11 @@ function syncCombatLevel(val) {
       var n = Number(bySkill[k] && bySkill[k].craftChance);
       if (n > 0) craft[k] = n;
     });
-    if (Object.keys(craft).length) seed.beltShowcase = { kind:'artisan', craftNumbers:craft };
+    // The worn belt's fight stats, and the village: the game client's own names.
+    var fight = player.combatBeltWorn, village = player.villageAddons && player.villageAddons.installed;
+    if (fight || Object.keys(craft).length)
+      seed.beltShowcase = Object.assign({ kind: equipped.belt && equipped.belt.key === 'combat_belt' ? 'combat' : 'artisan', craftNumbers:craft }, fight ? { numbers:clone(fight) } : {});
+    if (Array.isArray(village)) seed.villageAddons = clone(village);
     return seed;
   }
 
@@ -38525,6 +38782,7 @@ function syncCombatLevel(val) {
       renderedAt: 1,
       player: {
         id:'zz_fixture', displayName:'Fixture', race:'elf', housingTier:3, canUseLoadouts:true,
+        combatBeltWorn:{ atk:4, atkPercent:1 }, villageAddons:{ totalSlots:3, installed:[{ slot:1, tier:11 }] },
         equippedWeaponKey:'zz_fx_pick', equippedWeaponVariantId:'v1',
         equippedHelmetKey:'zz_fx_hood', equippedHelmetVariantId:'v2',
         equippedRingKey:'zz_fx_ring', equippedCloakKey:'zz_fx_cloak', equippedCloakVariantId:'v3',
@@ -38621,6 +38879,7 @@ function syncCombatLevel(val) {
       var seed = r.profileSeed;
       ok('seed maps skills', seed.skills.length === 2 && seed.skills[0].skillKey === 'combat');
       ok('seed is persistable (not a skills-only stub)', Object.keys(seed).some(function(k){ return k !== 'skills'; }));
+      ok('seed carries the belt\'s fight stats and the village', seed.beltShowcase.numbers.atkPercent === 1 && seed.villageAddons[0].tier === 11);
       ok('seed carries worn gear and identity', seed.id === 'zz_fixture' && seed.race === 'elf' && seed.equipped.weapon);
 
       var mapped = parse({ player:{ id:'zz_p2', equippedWeaponKey:'zz_fx_sword',
@@ -39931,10 +40190,10 @@ var ALCHEMY_BOARD_RATE = 2.0125; // 1.4 × 1.15 × 1.25
    *  add-ons. Shown only in this panel — see IW_ADDON_BUFFS_IN_COMBATSTATS
    *  for why these are never written into combatStats or any Calculator
    *  input. */
-  function statTotals() {
+  function statTotals(list) {
     var totals = {};
-    installedEntries().forEach(function (e) {
-      var b = buildingBuffs(e.tier);
+    (list || installedEntries()).forEach(function (e) {
+      var b = e && buildingBuffs(e.tier);
       if (!b) return;
       [b.primary].concat(b.secondary).forEach(function (row) {
         totals[row.stat] = (totals[row.stat] || 0) + row.value;
@@ -39942,6 +40201,13 @@ var ALCHEMY_BOARD_RATE = 2.0125; // 1.4 × 1.15 × 1.25
     });
     return totals;
   }
+
+  /** What the player's own buildings give: the imported profile's list (the
+   *  game sends one since late 2026), else the plan made here. */
+  window.iwVillageStats = function () {
+    var own = window.IWProfile && window.IWProfile.villageAddons;
+    return statTotals(Array.isArray(own) ? own : null);
+  };
 
   /** Every non-zero skill-level bonus across installed, reachable add-ons,
    *  grouped by skill (a lap-2 pair of same-skill buildings is legal — the
@@ -40126,7 +40392,8 @@ var ALCHEMY_BOARD_RATE = 2.0125; // 1.4 × 1.15 × 1.25
 
     html += '<div data-ui=village-actions class="va-actions">' +
       '<button type="button" class="gut-btn" onclick="iwVillageAddonFillForGoal()">' +
-      'Best add-ons for ' + esc(typeof iwGoalLabel === 'function' ? iwGoalLabel() : 'Attack') +
+      // Goals no building serves (resists, Steal, ...) fall back to Attack; say so.
+      'Best add-ons for ' + esc(goalStat() === 'atk' && IW_GEAR_GOAL !== 'zonecombat' ? 'Attack' : iwGoalLabel()) +
       '</button></div>';
 
     html += '<div data-ui=village-slots class="va-slots">';
@@ -45248,9 +45515,138 @@ var ALCHEMY_BOARD_RATE = 2.0125; // 1.4 × 1.15 × 1.25
         return iwItemStatValue(potion, k) === 0 && iwItemStatText(potion, k) === '';
       }));
       ok('an unknown stat key is 0, not a throw', iwItemStatValue(ring, 'nope') === 0);
+      // Poison Resist: every item that names it, at the printed number, and never from "Elemental Resists".
+      var toxic = IDB_STATE.items.filter(function(i){ return i.category === 'Equipment' && /poison resist/i.test(i.description || ''); });
+      ok('eight or more items carry Poison Resist (' + toxic.length + ')', toxic.length >= 8);
+      ok('Poison Resist is read at its printed value', toxic.every(function(i){
+        return iwItemStatValue(i, 'poison') === Number(/poison resist \+(\d+)/i.exec(i.description)[1]);
+      }));
+      ok('Elemental Resists give no Poison Resist', iwParseGearStats({ desc: 'Elemental Resists +9' }).poison === 0);
+      var bestToxic = iwBestInSlot('boots', 'poison', 999, null);
+      ok('the Poison Resist goal picks a poison piece', bestToxic.winnerScore > 0 && iwParseGearStats(bestToxic.winner).poison === bestToxic.winnerScore);
     } catch(e){ fail.push('Slot/stat filter suite threw: ' + (e && e.message ? e.message : String(e))); }
     finally {
       IDB_STATE.activeSlot = saved.slot; IDB_STATE.activeStat = saved.stat; IDB_STATE.activeTier = saved.tier;
+    }
+    return fail;
+  };
+
+  /* SUITE AJ (v9.4) — every gear stat on the wiki reaches the parser, both
+     filters, the Gear goals, the tooltip, the worn totals and the import card.
+     Gear Scores are the wiki's published figures (/wiki/gear-score). */
+  window.iwItemStatsAuditSelfCheck = function iwItemStatsAuditSelfCheck(){
+    var fail = [], keys = Object.keys(IW_MORE_STATS), heldProfile = window.IWProfile;
+    function ok(label, condition){ if(!condition) fail.push(label); }
+    function eq(label, got, want){ if(got !== want) fail.push(label + ': got ' + got + ', expected ' + want); }
+    function item(name){ return IDB_STATE.items.find(function(i){ return i.name === name; }) || {}; }
+    var host = document.getElementById('iw-info-panels'), made = !host;
+    if(made){   // no character imported: a card of our own, so the checks never skip
+      host = document.createElement('div'); host.id = 'iw-info-panels'; host.hidden = true;
+      document.body.appendChild(host);
+    }
+    var hostHtml = host.innerHTML, hostShow = host.style.display;
+    try {
+      window.IWProfile = null; // goals skip gear the imported character cannot use
+      var gear = IDB_STATE.items.filter(function(i){ return i.category === 'Equipment' && iwItemSlotKey(i); });
+      keys.forEach(function(k){
+        var m = IW_MORE_STATS[k], word = k === 'hp' ? null : new RegExp((k === 'atkPct' ? '%\\s*ATK' : m.label) + '\\b', 'i');
+        var named = gear.filter(function(i){ return word ? word.test(i.description || '') : i.hp; });
+        ok(m.label + ' is on some gear', named.length > 1);
+        eq(m.label + ': gear that names it but reads 0', named.filter(function(i){ return !iwItemStatValue(i, k); }).map(function(i){ return i.name; }).join(), '');
+        var top = named.filter(iwGearRecommendable)[0];
+        if(top){
+          var best = iwBestInSlot(iwItemSlotKey(top), k, 999, null);
+          ok(m.label + ' goal finds gear with it', best.winnerScore >= iwItemStatValue(top, k) && best.winnerScore > 0);
+          eq(m.label + ' goal name', best.goalLabel, m.label);
+        }
+        ok(m.label + ' is a goal in the menu', !!document.querySelector('#gn-goal-dd .iw-dd-opt[data-val="' + k + '"]'));
+      });
+      // The feed's own skill column, where Gathering is called herbing.
+      var skilled = gear.filter(function(i){ return i.skillBonusSkill; });
+      ok('some gear has a skill column', skilled.length > 20);
+      eq('skill levels agree with the feed', skilled.filter(function(i){
+        var n = i.skillBonusSkill === 'herbing' ? 'Gathering' : i.skillBonusSkill.charAt(0).toUpperCase() + i.skillBonusSkill.slice(1);
+        return iwItemStatValue(i, 'level' + n) !== Number(i.skillBonusValue);
+      }).map(function(i){ return i.name; }).join(), '');
+
+      var pins = { 'Band of the Unyielding':129, 'Gravitic Loop':153, 'Pendant of the Wanderer':121, 'Gravemaw Maul':175, 'Gravewalk Sabatons':71,
+        'Infernoforged Greaves':83, "Juggernaut's Casque":78, 'Rivetplate Greaves':90, 'Infernoforged Blade':222, 'Juggernaut Hauberk':97, "Sagewalker's Gloves":68 };
+      Object.keys(pins).forEach(function(n){ eq('Gear Score of ' + n, iwGearScore(item(n)), pins[n]); });
+      var crafted = { 20:[167,69], 21:[178,83], 22:[190,89], 23:[202,97], 24:[214,104], 25:[216,102], 26:[219,99], 27:[236,112],
+        28:[242,112], 29:[249,115], 30:[261,123], 31:[266,124], 32:[274,128], 33:[287,135], 34:[302,146] };
+      Object.keys(crafted).forEach(function(t){
+        ['Sword','Chest'].forEach(function(noun, n){
+          var i = gear.find(function(r){ return r.tier === Number(t) && r.name.slice(-noun.length - 2) === noun + '+4' && iwIsSmithedCombatRecord(r); });
+          eq('Gear Score of the tier ' + t + ' ' + noun + '+4', i && iwGearScore(i), crafted[t][n]);
+        });
+      });
+      ok('every piece of gear has a finite score', gear.every(function(i){ return isFinite(iwGearScore(i)); }));
+
+      // Caps and negatives, on a worn set.
+      var thief = gear.filter(function(i){ return iwItemStatValue(i, 'steal'); })[0], echo = gear.filter(function(i){ return iwItemStatValue(i, 'runeEcho'); })[0];
+      eq('Steal stops at 1%', iwWornStat({ a:thief, b:thief }, 'steal'), 1);
+      var many = {}; for(var n = 0; n < 40; n++) many[n] = echo;
+      eq('1% Steal is worth 40 Gear Score', iwGearScore(thief) - iwGearScore(Object.assign({}, thief, { description: thief.description.replace(/1% Steal/i, '') })), 40);
+      eq('Echo stops at 10%', iwWornStat(many, 'runeEcho'), 10);
+      var cursed = gear.filter(function(i){ return Number(i.itemFind) < 0; })[0], slot = cursed && iwItemSlotKey(cursed), eqp = {};
+      ok('some gear lowers Item Find', !!cursed);
+      eqp[slot] = { name:cursed.name, key:cursed.id };
+      eqp.__none = null;
+      window.IWProfile = { id:'stats-probe', displayName:'stats-probe', equipped:eqp };
+      var worn = iwReadEquippedSet();
+      ok('a lowering piece reads below 0', worn.slots[slot].stats.itemFind < 0);
+      eq('the total never drops below 0', worn.totals.itemFind, 0);
+      eq('a lowered stat prints one sign', iwSigned(-5) + iwSigned(5), '-5+5');
+      ok('no worn total is NaN', Object.keys(worn.totals).every(function(k){ return isFinite(worn.totals[k]); }));
+      window.IWProfile = { id:'stats-probe', displayName:'stats-probe', equipped:{ ring:{ name:'__unknown', atk:3, statLines:['+2% ATK', '+4% Bonus Brew', 'Poison Resist +7'] } } };
+      worn = iwReadEquippedSet();
+      eq('unknown gear keeps its own lines', [worn.totals.atk, worn.atkPct, worn.totals.bonusBrew, worn.totals.poison].join(), '3,2,4,7');
+
+      // Belt charms count in the Gear tab: the best belt, worn totals, the profile check.
+      var plan = localStorage.getItem('iwBeltPlanV1'), wb = item('Warrior’s Belt'), ab = item("Artisan's Belt");
+      localStorage.removeItem('iwBeltPlanV1');
+      try {
+        var charmed = function(sc, cs){ window.IWProfile = { id:'stats-probe', displayName:'stats-probe', combatStats:cs || { atk:300 }, beltShowcase:sc, equipped:{ belt:{ key:sc && sc.kind === 'artisan' ? 'artisan_belt' : 'combat_belt', name:sc && sc.kind === 'artisan' ? ab.name : wb.name } } }; };
+        var belt = function(goal){ return iwBestInSlot('belt', goal, 71, null).winner.id; };
+        charmed();
+        ok('no charms: the best Attack belt is an Enchanted Belt', /^enchanted_belt/.test(belt('attack')));
+        charmed({ kind:'combat', numbers:{ atk:1 } });
+        ok('weak charms lose to it', /^enchanted_belt/.test(belt('attack')));
+        charmed({ kind:'combat', numbers:{ atk:22.4, atkPercent:3, itemFind:2.5, fireResist:7.6 } }, { atk:300, itemFindPercent:0 });
+        eq('strong charms win every goal they serve', ['attack', 'fire', 'atkPct'].map(belt).join(), 'combat_belt,combat_belt,combat_belt');
+        eq('3% ATK of 300 is worth 9 ATK', iwScoreItem(wb, 'belt', 'attack').goalValue, 31.4);
+        worn = iwReadEquippedSet();
+        eq('worn charms count once in the totals', [worn.totals.atk, worn.totals.itemFind, worn.totals.fire, worn.atkPct].join(), '22.4,2.5,7.6,3');
+        eq('without charms the belt is bare', iwWithoutCharms(function(){ return iwGearStats(wb).atk; }), 0);
+        eq('XP tools still count the belt once', iwParseGearStats(wb).itemFind, 0);
+        charmed({ kind:'artisan', gatherNumbers:{ doubleGather:10.5 }, craftNumbers:{ construction:6.9 } });
+        eq('the Artisan\'s Belt wins 2x Gather and Bonus Build', belt('gather') + ',' + belt('bonusBuild'), 'artisan_belt,artisan_belt');
+        ok('Attack leaves that belt off', /^enchanted_belt/.test(belt('attack')));
+        // A Belt Planner belt counts when it is not the one worn, its example never.
+        var made = window.iwBeltPlan.blankBelt('combat');
+        made.focus = 'duelist'; made.level = 73;   // the wiki: +9.5 ATK, +1.0% ATK at tier 19
+        [[{}, 9.5], [{ combat:true }, 0]].forEach(function(r){
+          localStorage.setItem('iwBeltPlanV1', JSON.stringify({ example:r[0], belts:{ combat:made } }));
+          ok('planned belt, example ' + !!r[0].combat, Math.abs(iwGearStats(wb).atk - r[1]) < .06);
+        });
+      } finally { if(plan === null) localStorage.removeItem('iwBeltPlanV1'); else localStorage.setItem('iwBeltPlanV1', plan); }
+
+      // Resists are flat numbers; tooltip and import card.
+      eq('a resist goal has no % sign', iwGoalUnit('fire') + iwGoalUnit('poison') + iwGoalUnit('steal') + iwGoalUnit('itemfind'), '%%');
+      ok('the tooltip shows Echo', iwExtraStatRows(echo).some(function(r){ return r.label === 'Echo'; }));
+      ok('the tooltip shows a Gear Score', /Gear Score/.test(iwTipRender(item('Gravitic Loop'))));
+      {
+        window.iwRenderInfoPanels({ equipped:{ gloves:thief, ring:item('Necropolis Loop') } }, { fireResist:1, atk:5, attackPercent:2.5 });
+        var said = document.getElementById('iw-info-panels').textContent;
+        ok('import card: worn Poison Resist and Steal, sent % ATK (' + said + ')', /10Poison/.test(said) && /Steal1%/.test(said) && /\+2\.5%Bonus ATK/.test(said));
+        window.iwRenderInfoPanels({ equipped:{ ring:item('Necropolis Loop') } }, { fireResist:1, poisonResist:4 });
+        ok('import card: a sent value beats the worn sum', /4Poison/.test(document.getElementById('iw-info-panels').textContent));
+      }
+    } catch(e){ fail.push('Item stats suite threw: ' + (e && e.message ? e.message : String(e))); }
+    finally {
+      window.IWProfile = heldProfile;
+      host = document.getElementById('iw-info-panels');
+      if(host){ host.innerHTML = hostHtml; host.style.display = hostShow; if(made) host.remove(); }
     }
     return fail;
   };
@@ -45320,9 +45716,9 @@ var ALCHEMY_BOARD_RATE = 2.0125; // 1.4 × 1.15 × 1.25
         // The API wins once it documents a source.
         var typed = idbFromApi(Object.assign({}, rowById('tyrants_ember'), { acquisition_type:'BossDrop', acquisition_summary:'api' }));
         eq('API-typed raid item keeps the API source', typed.acqType, 'BossDrop');
-        // % ATK (was Crit Chance) is display-only: the three carriers
-        // read correctly, and the planner's parser is blind to it — its
-        // stats are identical with and without the % ATK text.
+        // % ATK (was Crit Chance): the three carriers read correctly, and
+        // it moves no parsed stat but its own (a goal since v9.4), so an
+        // Attack score is the same with and without the % ATK text.
         if(typeof iwItemAtkPct === 'function'){
           eq('% ATK: Tyrant’s Ember', iwItemAtkPct(ember), 1);
           eq('% ATK: Skarth’s Frostheart', iwItemAtkPct(idbFromApi(rowById('skarths_frostheart') || {})), 1.5);
@@ -45336,9 +45732,9 @@ var ALCHEMY_BOARD_RATE = 2.0125; // 1.4 × 1.15 × 1.25
               description: String(withCrit.description || '').replace(/,?\s*\+[\d.]+% ATK/i, '')
             });
             var a = iwParseGearStats(withCrit), b = iwParseGearStats(noCrit);
-            eq('% ATK does not reach planner stats: ' + id, JSON.stringify(a), JSON.stringify(b));
-            ok('planner stats carry no % ATK key: ' + id,
-               !Object.keys(a || {}).some(function(k){ return /pct/i.test(k); }));
+            ok('% ATK is its own stat: ' + id, a.atkPct > 0 && b.atkPct === 0);
+            delete a.atkPct; delete b.atkPct;
+            eq('% ATK moves no other stat: ' + id, JSON.stringify(a), JSON.stringify(b));
           });
         } else fail.push('iwParseGearStats missing');
         ok('% ATK renders as a stat row',
@@ -49635,6 +50031,15 @@ var ALCHEMY_BOARD_RATE = 2.0125; // 1.4 × 1.15 × 1.25
       $('zc-team').checked = true;
       eq('holding the zone adds 10 points', iwServerGatherBoostPct(), 35);
       $('zc-team').checked = false;
+      // The box shows gear only, so the line under it must state the total.
+      iwBeltShowcaseStat = function(){ return 50.8; };
+      calculate();
+      eq('the total is spelled out under the box', $('gather-total').textContent, 'Total 2x Gather: 80 gear + 25 server + 50.8 belt = 155.8%');
+      ok('and shown', !$('gather-total').hidden);
+      iwBeltShowcaseStat = function(){ return 0; };
+      box.checked = false; calculate();
+      ok('no boost, no total line', $('gather-total').hidden);
+      box.checked = true;
       p = getEffectiveXPParams('mining', 50);
       eq('gear 80% + boost = 205%: guaranteed', p.guaranteedResources, 2);
       near('gear 80% + boost: average', p.expectedResources, 2.05);
@@ -49905,7 +50310,8 @@ var ALCHEMY_BOARD_RATE = 2.0125; // 1.4 × 1.15 × 1.25
         ['December 31 patch (AF)',window.iwDecember31PatchSelfCheck],
         ['Build Lab (AG)',window.iwBuildLabSelfCheck],
         ['World (AH)',window.iwWorldSelfCheck],
-        ['Bonus Craft (AI)',window.iwBonusCraftSelfCheck]
+        ['Bonus Craft (AI)',window.iwBonusCraftSelfCheck],
+        ['Item stats (AJ)',window.iwItemStatsAuditSelfCheck]
       ];
       suites.forEach(function(pair){
         if(typeof pair[1]!=='function')return;
@@ -50020,8 +50426,8 @@ var ALCHEMY_BOARD_RATE = 2.0125; // 1.4 × 1.15 × 1.25
 </script>
 
 <!-- Quick search and the Build Lab (v8.2): last, so every engine global exists. -->
-<script src="./assets/toolkit-ui.js?v=9.3.0"></script>
-<script src="./assets/world.js?v=9.3.1"></script>
+<script src="./assets/toolkit-ui.js?v=9.4.4"></script>
+<script src="./assets/world.js?v=9.4.1"></script>
 
 <script>
 /* ════════════════════════════════════════════════════════════════════

@@ -43,7 +43,7 @@ test('Items results, suggestions and full entries render raid artwork hosts', ()
   const context = vm.createContext({IDB_CATEGORIES:{Equipment:{icon:'🛡️',label:'Equipment'},'Trade Good':{icon:'💰',label:'Trade Good'}}, IDB_STATE:{selectedId:null,activeStat:'all'}, IDB_PAGE_SIZE:20,
     IW_GEAR_SPRITES:rendering.gear,
     IW_ITEM_SPRITES:rendering.items,
-    document:{getElementById:id=>nodes.get(id)}, wikiXPFor:()=>null, highlightMatch:name=>name, iwItemRef:item=>item.name});
+    document:{getElementById:id=>nodes.get(id)}, wikiXPFor:()=>null, highlightMatch:name=>name, iwItemRef:item=>item.name, iwItemStatValue:()=>0});
   const helperStart = html.indexOf('function idbIconMarkup(');
   if (helperStart >= 0) vm.runInContext(html.slice(helperStart, html.indexOf('function renderItemCard(', helperStart)), context);
   for (const [name, next] of functions) {
