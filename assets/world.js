@@ -13,7 +13,7 @@
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
   var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
   var esc = iwTipEsc, root = document.documentElement;
-  var VERSION = '9.4', DAY = 864e5;
+  var VERSION = '9.4.1', DAY = 864e5;
   function calm() { return document.body.classList.contains('force-reduce-motion') || matchMedia('(prefers-reduced-motion: reduce)').matches; }
   var compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 2 });
   function short(n) { return compact.format(Math.round(n)); }

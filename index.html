@@ -3,7 +3,7 @@
 <html lang="en" data-theme="sapphire"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>IdleWorlds Toolkit v9.4</title>
+<title>IdleWorlds Toolkit v9.4.1</title>
 <meta name="description" content="Plan levels, gear, builds, work orders and raids for IdleWorlds. Free, fan-made, and filled in from your character.">
 <meta name="theme-color" content="#090C12">
 <link rel="icon" type="image/png" href="./assets/app/icon-192.png">
@@ -23,6 +23,8 @@
        CSV) and World Atlas (34 zones). All in assets/world.js + .css. Suite AH.
      - Fixed: a page switch scrolled the title under the top bar. Suite W no
        longer fails when a character is imported. -->
+<!-- v9.4.1 (31 December 2026):
+     - % ATK printed its percent sign twice ("+3% % ATK"). Suite AJ. -->
 <!-- v9.4 Every gear stat (31 December 2026; player report: Poison Resist missing):
      - One table, IW_MORE_STATS, adds Health, % ATK, Steal, Bonus Enhance / Brew /
        Enchant / Build, skill levels and the four rune stats to the parser, both
@@ -10810,7 +10812,7 @@
     <div data-ui=brandname class="brandname">IdleWorlds <em>Toolkit</em></div>
     <div data-ui=brandsub class="brandsub">Fan-made companion</div>
   </div>
-  <span data-ui=ver-pill class="ver-pill">v9.4</span>
+  <span data-ui=ver-pill class="ver-pill">v9.4.1</span>
   <div data-ui=appbar-spacer class="appbar-spacer"></div>
   <button type="button" class="qs-open" onclick="iwQuickSearch()" aria-label="Search tools, bosses and items" aria-keyshortcuts="Control+K">🔍 <span>Search everything</span><kbd>Ctrl K</kbd></button>
   <!-- Back to the game, below 1060px only: the rail's own button carries it
@@ -23393,7 +23395,7 @@ Object.keys(IW_MORE_STATS).forEach(function(k){
 function iwSigned(v){ return (v >= 0 ? '+' : '') + v; }
 /** iwMoreStatText('steal', 1) → '+1% Steal'. */
 function iwMoreStatText(key, v){
-  return iwSigned(v) + (IW_MORE_STATS[key].pct ? '%' : '') + ' ' + IW_MORE_STATS[key].label;
+  return iwSigned(v) + (IW_MORE_STATS[key].pct ? '%' : '') + ' ' + IW_MORE_STATS[key].label.replace(/^% /, '');
 }
 /** The unit a Gear goal's score is printed with. Resists are flat numbers. */
 function iwGoalUnit(goal){
@@ -29077,7 +29079,7 @@ var GOAL_SECONDARY_STATS = [
   ['fire', 'Fire Resist', ''], ['frost', 'Frost Resist', ''], ['lightning', 'Lightning Resist', ''], ['poison', 'Poison Resist', ''],
   ['itemFind', 'Item Find', '%'], ['goldFind', 'Gold Find', '%'], ['gather', '2\u00d7 Gather', '%'],
   ['xpPerTask', 'XP/task', ''], ['warfare', 'Warfare', '']
-].concat(Object.keys(IW_MORE_STATS).map(function(k){ return [k, IW_MORE_STATS[k].label, IW_MORE_STATS[k].pct ? '%' : '']; }));
+].concat(Object.keys(IW_MORE_STATS).map(function(k){ return [k, IW_MORE_STATS[k].label.replace(/^% /, ''), IW_MORE_STATS[k].pct ? '%' : '']; }));
 
 function taskGoalNotableSecondary(stats, goalStatKey){
   var out = [];
@@ -45596,6 +45598,7 @@ var ALCHEMY_BOARD_RATE = 2.0125; // 1.4 × 1.15 × 1.25
       var worn = iwReadEquippedSet();
       ok('a lowering piece reads below 0', worn.slots[slot].stats.itemFind < 0);
       eq('the total never drops below 0', worn.totals.itemFind, 0);
+      eq('% ATK prints one % sign', iwMoreStatText('atkPct', 3), '+3% ATK');
       eq('a lowered stat prints one sign', iwSigned(-5) + iwSigned(5), '-5+5');
       ok('no worn total is NaN', Object.keys(worn.totals).every(function(k){ return isFinite(worn.totals[k]); }));
       window.IWProfile = { id:'stats-probe', displayName:'stats-probe', equipped:{ ring:{ name:'__unknown', atk:3, statLines:['+2% ATK', '+4% Bonus Brew', 'Poison Resist +7'] } } };
@@ -50427,7 +50430,7 @@ var ALCHEMY_BOARD_RATE = 2.0125; // 1.4 × 1.15 × 1.25
 
 <!-- Quick search and the Build Lab (v8.2): last, so every engine global exists. -->
 <script src="./assets/toolkit-ui.js?v=9.4.4"></script>
-<script src="./assets/world.js?v=9.4.1"></script>
+<script src="./assets/world.js?v=9.4.2"></script>
 
 <script>
 /* ════════════════════════════════════════════════════════════════════

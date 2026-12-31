@@ -723,7 +723,7 @@ re-push shows up on the next load.
 
 ## Repo contents
 
-- `index.html` — **the working file**, v9.4 (live since 2026-12-31).
+- `index.html` — **the working file**, v9.4.1 (live since 2026-12-31).
   v9.4 adds every gear stat the wiki lists, and Gear Score (suite AJ).
   v9.3 counts the belt's Bonus Craft in every crafting tool (suite AI). v9.2 puts
   both imports side by side on Start (suite S). v9.1 adds Item Find odds to
