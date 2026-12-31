@@ -3,7 +3,7 @@
 <html lang="en" data-theme="sapphire"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>IdleWorlds Toolkit v9.2</title>
+<title>IdleWorlds Toolkit v9.3</title>
 <meta name="description" content="Plan levels, gear, builds, work orders and raids for IdleWorlds. Free, fan-made, and filled in from your character.">
 <meta name="theme-color" content="#090C12">
 <link rel="icon" type="image/png" href="./assets/app/icon-192.png">
@@ -23,6 +23,19 @@
        CSV) and World Atlas (34 zones). All in assets/world.js + .css. Suite AH.
      - Fixed: a page switch scrolled the title under the top bar. Suite W no
        longer fails when a character is imported. -->
+<!-- v9.3 Bonus Craft from the belt (31 December 2026):
+     - The profile's beltShowcase.craftNumbers (one figure per crafting skill,
+       never part of combatStats) now reaches every tool that makes things:
+       Calculator, Leveling Planner, Work Orders and its chart, Jewelry Calc,
+       Housing and Construction planners, village costs, the Start panel.
+       Helpers: iwBonusCraftPct, iwExtraCopyPct, iwExtraOutputPct. Suite AI.
+     - Assembly's Bonus Build saving rounds down, as the game does.
+     - Planner loops list the bars or cloth used, not the smelts.
+     - Work Orders and the Jewelry Calc count the whole 2x Gather: gear, belt
+       and the Calculator's boosts (iwWithGatherBoosts). An import also ticks
+       the server 2x Gather box from serverBoosts. Suite AB.
+     - Build Lab takes player.json too: the same controls and importer as
+       Personal details on Start (iwWirePlayerJson). Suite AG. -->
 <!-- v9.2 (31 December 2026):
      - Start holds both imports side by side: Public profile (levels, worn
        gear) and Personal details (player.json, optional: loadouts and
@@ -6862,7 +6875,7 @@
 }
 .jpc-profile-main{color:var(--text);font-size:14px;font-weight:750;overflow-wrap:anywhere}
 .jpc-profile-sub{color:var(--text3);font-size:11px;line-height:1.4}
-.jpc-settings{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
+.jpc-settings{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-top:12px}
 .jpc-setting{
   min-width:0;padding:12px;border:1px solid var(--border);border-radius:var(--r-sm);background:var(--surface)
 }
@@ -9698,7 +9711,7 @@
   .jpc-profile-main { font-family: var(--ash-font-head); font-size: 16px; font-weight: 700; letter-spacing: .03em; color: var(--ash-text-hi); overflow-wrap: anywhere; }
   .jpc-profile-sub { font-size: 12px; line-height: 1.4; color: var(--ash-faint); }
   /* Three overridable settings: profile value unless "Custom" is ticked. */
-  .jpc-settings { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+  .jpc-settings { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-top: 12px; }
   .jpc-setting { min-width: 0; padding: 11px 12px; border: 1px solid var(--ash-edge-faint); border-radius: var(--ash-r-control); background: linear-gradient(180deg, rgba(0,0,0,.14), rgba(0,0,0,.3)); }
   .jpc-setting-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 5px; }
   .jpc-setting-title { font-size: 11.5px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--ash-accent-dim); }
@@ -10697,7 +10710,7 @@
     .sb-chip.sb-pop,.sb-chip.sb-pop .sb-glyph{animation:none}.sb-chip.sb-pop::after{display:none}}
 </style>
 
-<link data-iw-sheet="shared" rel="stylesheet" href="./assets/toolkit-ui.css?v=9.0.9">
+<link data-iw-sheet="shared" rel="stylesheet" href="./assets/toolkit-ui.css?v=9.3.0">
 <link data-iw-sheet="shared" rel="stylesheet" href="./assets/world.css?v=9.0.7">
 <script>
 /* ── Skin switch — pre-paint. ─────────────────────────────────────────
@@ -10770,7 +10783,7 @@
     <div data-ui=brandname class="brandname">IdleWorlds <em>Toolkit</em></div>
     <div data-ui=brandsub class="brandsub">Fan-made companion</div>
   </div>
-  <span data-ui=ver-pill class="ver-pill">v9.2</span>
+  <span data-ui=ver-pill class="ver-pill">v9.3</span>
   <div data-ui=appbar-spacer class="appbar-spacer"></div>
   <button type="button" class="qs-open" onclick="iwQuickSearch()" aria-label="Search tools, bosses and items" aria-keyshortcuts="Control+K">🔍 <span>Search everything</span><kbd>Ctrl K</kbd></button>
   <!-- Back to the game, below 1060px only: the rail's own button carries it
@@ -10979,7 +10992,7 @@
 
     <!-- player.json (moved here from the Housing Planner, 2026-12-31). Driven by
          that planner's script. No ids on the controls: IWStore would keep them. -->
-    <section class="imp-part" id="iw-import-private" aria-labelledby="imp-private-h">
+    <section class="imp-part" id="iw-import-private" data-pj-box aria-labelledby="imp-private-h">
       <h3 id="imp-private-h">Personal details <span data-ui=imp-tag class="imp-tag">optional</span></h3>
       <p>Your own account data, from the game's player.json. It is read on this device only; nothing is uploaded.</p>
       <ul>
@@ -11495,6 +11508,7 @@
     // a default target level of (level + 1). Delegated so the same logic runs
     // both on import and when the user clicks a skill card afterwards.
     applySelectedSkill(skillIx);
+    iwFillBonusCraft(profile);
 
     // Recompute through the app's own path if present.
     try{ if(typeof window.calculate==='function') window.calculate(); }catch(e){}
@@ -11544,6 +11558,7 @@
   // cards get populated the moment they become active.
   function applySelectedSkill(skillIx){
     try{
+      iwFillBonusCraft(window.IWProfile, true);
       if(!skillIx){
         if(!window.IWProfile) return;
         skillIx = indexSkills(window.IWProfile);
@@ -11761,9 +11776,9 @@
     }
     window.iwAggregateDisplayWhole = iwAggregateDisplayWhole;
 
-    function meterRow(icon, label, value, accent){
+    function meterRow(icon, label, value, accent, shown){
       var raw = Number(value) || 0;
-      var v = iwAggregateDisplayWhole(raw);
+      var v = shown != null ? shown : iwAggregateDisplayWhole(raw);
       // Keep the cosmetic meter proportional to the underlying precise value;
       // only the printed character stat is rounded.
       var w = Math.max(0, Math.min(100, raw));
@@ -11807,6 +11822,19 @@
                     ? profile.bonuses.xp_per_task : null);
     if(xpTask!=null) fg += flatRow('✨','XP per Task', xpTask, '#5ec8f0');
     if(fg) html += card('#f4c04e','🎒','Find &amp; Gather', fg);
+
+    // ── Crafting: chances of a free extra copy. Bonus Craft is the belt's
+    // and adds to each gear stat below it; it keeps the game's one decimal.
+    var craftBy = ['smithing','tailoring','alchemy','construction','spellcrafting','jewelcrafting']
+      .map(function(k){ return iwBonusCraftPct(k, profile); });
+    var craftTop = Math.max.apply(null, craftBy), cr = '';
+    if(craftTop) cr += meterRow('🛠️', Math.min.apply(null, craftBy) < craftTop ? 'Bonus Craft (belt, up to)' : 'Bonus Craft (belt)',
+      craftTop, '#a3d977', Math.round(craftTop*10)/10);
+    [['🔨','Enhance'],['🧪','Brew'],['🌀','Enchant'],['🧱','Build']].forEach(function(r){
+      var v = Number(stats['bonus'+r[1]+'ChancePercent']);
+      if(v > 0) cr += meterRow(r[0], 'Bonus '+r[1]+' (gear)', v, '#d9a066');
+    });
+    if(cr) html += card('#d9a066','🛠️','Crafting', cr);
 
     // ── Achievements (total XP modifier + what earned it) ──
     // Shown only when the profile carries achievement data at all — absent
@@ -12247,7 +12275,7 @@
           </div>
             <div class="grid grid-2" style="margin-top:12px">
               <div class="field"><label for="runic-find">Runic Cache Item Find %</label><input type="number" id="runic-find" min="0" step="any" value="0" oninput="iwRefreshCraftView()"><span class="field-helper">Include active camp and server bonuses at craft time.</span></div>
-              <div class="field"><label for="cache-enchant">Total extra cache chance %</label><input type="number" id="cache-enchant" min="0" max="100" step="any" value="0" oninput="iwRefreshCraftView()"><span class="field-helper">Bonus Enchant plus applicable Bonus Craft.</span></div>
+              <div class="field"><label for="cache-enchant">Total Bonus Enchant %</label><input type="number" id="cache-enchant" min="0" max="100" step="any" value="0" oninput="iwRefreshCraftView()"><span class="field-helper">Chance of a free extra scroll or cache. Your profile fills it: gear Bonus Enchant plus the belt’s Bonus Craft.</span></div>
             </div>
             <p class="field-helper" id="runic-preview" aria-live="polite">At 0% Item Find all new Runic Caches are Normal. Legacy caches use the opener’s Item Find.</p>
           </div>
@@ -12271,9 +12299,9 @@
             <button class="sub-btn" data-sub="construct_camp">Build Camp</button>
             <button class="sub-btn" data-sub="construct_assemble">Assemble Building</button>
           </div>
-            <div class="field" style="margin-top:12px"><label for="parts-build">Total Bonus Build %</label><input id="parts-build" type="number" min="0" max="100" step="any" value="0" oninput="iwRefreshCraftView()"><span class="field-helper">Include Bonus Craft for Parts and Camps. Assembly discounts only the raw materials moved out of Parts.</span></div>
+            <div class="field" style="margin-top:12px"><label for="parts-build">Total Bonus Build %</label><input id="parts-build" type="number" min="0" max="100" step="any" value="0" oninput="iwRefreshCraftView()"><span class="field-helper">Your profile fills it: gear Bonus Build plus the belt’s Bonus Craft. Gives a free extra Part or Camp. Assembly discounts only the raw materials moved out of Parts.</span></div>
           </div>
-        <div class="field" id="craft-input-bonus" hidden style="margin-top:12px"><label for="input-craft">Bonus Craft on bars and cloth %</label><input type="number" min="0" max="100" step="any" value="0" id="input-craft" oninput="iwRefreshCraftView()"><span class="field-helper">Extra output reduces the refining actions needed in the Skill Planner. XP is paid once per action.</span></div>
+        <div class="field" id="craft-input-bonus" hidden style="margin-top:12px"><label for="input-craft">Bonus Craft %</label><input type="number" min="0" max="100" step="any" value="0" id="input-craft" oninput="iwRefreshCraftView()"><span class="field-helper">Your belt fills it. Chance of a free extra bar, cloth, gear piece, ring or amulet, so the Planner needs fewer refining actions. Gear adds your Bonus Enhance on top. XP is paid once per action.</span></div>
       </div>
     </div>
     <div data-ui=panel-levels class="panel step-done" id="panel-levels" style="display: block;">
@@ -12790,8 +12818,8 @@
         <div data-ui=wo-controls class="wo-controls wo-bonus-controls">
           <div data-ui=field class="field wo-field">
             <label for="wo-gather">2x Gather Chance %</label>
-            <div data-ui=wo-input-affix class="wo-input-affix"><input id="wo-gather" type="number" min="0" step="1" value="0" inputmode="decimal"><span data-ui=wo-input-affix-text>%</span></div>
-            <span data-ui=field-helper class="field-helper">Every 100% guarantees one extra gathered resource.</span>
+            <div data-ui=wo-input-affix class="wo-input-affix"><input id="wo-gather" type="number" min="0" step="any" value="0" inputmode="decimal"><span data-ui=wo-input-affix-text>%</span></div>
+            <span data-ui=field-helper class="field-helper">Your profile fills it: gear, belt, and the server, zone and camp boosts ticked in the Calculator. Every 100% guarantees one extra resource.</span>
           </div>
           <div data-ui=field class="field wo-field">
             <label for="wo-brew">Bonus Brew %</label>
@@ -12811,7 +12839,7 @@
           <div data-ui=field class="field wo-field">
             <label for="wo-craft">Bonus Craft %</label>
             <div data-ui=wo-input-affix class="wo-input-affix"><input id="wo-craft" type="number" min="0" max="100" step="0.1" value="0"><span>%</span></div>
-            <span class="field-helper">Additional copies of bars, cloth, gear, potions and Parts. Exclude bonuses already counted above.</span>
+            <span class="field-helper">From your belt, on top of the three bonuses above: a free extra bar, cloth, gear piece, potion or Part.</span>
           </div>
           <div data-ui=field class="field wo-field">
             <label for="wo-gold">Turn-in Gold Find %</label>
@@ -12902,6 +12930,7 @@
             <label class="wo-dial" style="display:flex;align-items:center;gap:10px;font-size:13px;color:var(--text-2)"><span data-ui=wo-dial-name style="min-width:104px">Bonus Brew</span><input type="range" data-wo-dial="wo-brew" min="0" max="100" step="1" value="0" aria-label="Bonus Brew" style="flex:1;min-width:0"><output data-wo-dial-out="wo-brew" style="min-width:52px;text-align:right;color:var(--text);font-variant-numeric:tabular-nums"></output></label>
             <label class="wo-dial" style="display:flex;align-items:center;gap:10px;font-size:13px;color:var(--text-2)"><span data-ui=wo-dial-name style="min-width:104px">Bonus Enhance</span><input type="range" data-wo-dial="wo-enhance" min="0" max="100" step="1" value="0" aria-label="Bonus Enhance" style="flex:1;min-width:0"><output data-wo-dial-out="wo-enhance" style="min-width:52px;text-align:right;color:var(--text);font-variant-numeric:tabular-nums"></output></label>
             <label class="wo-dial" style="display:flex;align-items:center;gap:10px;font-size:13px;color:var(--text-2)"><span data-ui=wo-dial-name style="min-width:104px">Bonus Build</span><input type="range" data-wo-dial="wo-build" min="0" max="100" step="1" value="0" aria-label="Bonus Build" style="flex:1;min-width:0"><output data-wo-dial-out="wo-build" style="min-width:52px;text-align:right;color:var(--text);font-variant-numeric:tabular-nums"></output></label>
+            <label class="wo-dial" style="display:flex;align-items:center;gap:10px;font-size:13px;color:var(--text-2)"><span data-ui=wo-dial-name style="min-width:104px">Bonus Craft</span><input type="range" data-wo-dial="wo-craft" min="0" max="100" step="0.1" value="0" aria-label="Bonus Craft" style="flex:1;min-width:0"><output data-wo-dial-out="wo-craft" style="min-width:52px;text-align:right;color:var(--text);font-variant-numeric:tabular-nums"></output></label>
           </div>
           <div data-ui=wo-gather-legend-head style="font-size:12px;color:var(--text-2);margin:0 0 6px">Click an order type to hide or show it here and in the results above.</div>
           <div data-ui=wo-gather-legend id="wo-gather-legend" style="display:flex;flex-wrap:wrap;gap:6px 8px;margin:0 0 10px"></div>
@@ -12937,6 +12966,7 @@
             <li data-ui=wo-assume-entry>2x Gather Chance uses expected long-run yield: 1 + chance/100 resources per gathering action; values above 100% include guaranteed extra resources.</li>
             <li data-ui=wo-assume-entry>Bonus Brew is a chance for one extra potion and is capped at 100%, so expected output ranges from 1 to 2 potions per brewing action.</li>
             <li data-ui=wo-assume-entry>Bonus Enhance also gives the same chance of a free extra plain copy of a Smithing or Tailoring gear craft (game patch of 20 October 2026), but not of a Reinforcement Plate, and Bonus Build the same chance to double a Building Parts craft. Both use the same expected-output model as Bonus Brew.</li>
+            <li data-ui=wo-assume-entry>Bonus Craft comes from the Artisan's Belt and adds to Bonus Enhance, Brew and Build. It also copies the bars and cloth on the way, plates' bars included. While the field holds your profile's figure, each order uses its own skill's: a belt can give one skill more.</li>
             <li data-ui=wo-assume-entry>A Reinforcement Plate takes a chest's bars and forge time, gives the same craft XP and pays what a chest of its tier pays. With Bonus Enhance it fills fewer orders a day than a chest, because plates never come out doubled.</li>
             <li data-ui=wo-assume-entry>Woodcutting uses the Mining payout. Construction pays the Alchemy rate for 50 Parts, each requiring two logs and one ore. Both payouts are estimated. Enter the best Gold Find shown on your turn-in board.</li>
             <li data-ui=wo-assume-entry>Housing uses the toolkit's shared live-game action-speed formula. Every step is a 10-second action: gathering, smelting, weaving, brewing and, since the crafting-time patch, equipment crafts too.</li>
@@ -12966,7 +12996,7 @@
 
     <div data-ui=jpc-intro-note class="jpc-intro-note" role="note">
       <span data-ui=jpc-intro-note-icon aria-hidden="true">💎</span>
-      <div data-ui=jpc-intro-note-content><strong>Profile-aware by default.</strong> Your effective Jewelcrafting level chooses the starting ring tier. Item Find, 2x Gather Chance and Housing come from your player import; enable <strong>Custom</strong> beside any value to override it for this calculator only.</div>
+      <div data-ui=jpc-intro-note-content><strong>Profile-aware by default.</strong> Your effective Jewelcrafting level chooses the starting ring tier. Item Find, 2x Gather Chance, Bonus Craft and Housing come from your player import; enable <strong>Custom</strong> beside any value to override it for this calculator only.</div>
     </div>
 
     <div data-ui=jewelry-settings-panel class="panel">
@@ -13001,7 +13031,15 @@
               <label class="jpc-override"><input type="checkbox" id="jpc-gather-custom">Custom</label>
             </div>
             <div data-ui=jpc-gather-source class="jpc-source" id="jpc-gather-source">Profile value</div>
-            <input id="jpc-gather" type="number" inputmode="numeric" min="0" step="1" value="0" disabled aria-label="2x Gather Chance percent">
+            <input id="jpc-gather" type="number" inputmode="decimal" min="0" step="any" value="0" disabled aria-label="2x Gather Chance percent">
+          </div>
+          <div data-ui=jpc-setting class="jpc-setting">
+            <div data-ui=jpc-setting-top class="jpc-setting-top">
+              <span data-ui=jpc-setting-title class="jpc-setting-title">Bonus Craft %</span>
+              <label class="jpc-override"><input type="checkbox" id="jpc-craft-custom">Custom</label>
+            </div>
+            <div data-ui=jpc-craft-source class="jpc-source" id="jpc-craft-source">Profile value</div>
+            <input id="jpc-craft" type="number" inputmode="decimal" min="0" max="100" step="0.1" value="0" disabled aria-label="Bonus Craft percent">
           </div>
           <div data-ui=jpc-setting class="jpc-setting">
             <div data-ui=jpc-setting-top class="jpc-setting-top">
@@ -13035,7 +13073,7 @@
       <div data-ui=jpc-metric class="jpc-metric jpc-primary"><div data-ui=jpc-metric-label class="jpc-metric-label">Raw ore Work Order value</div><div data-ui=jpc-sum-value class="jpc-metric-value" id="jpc-sum-value">0g</div><div data-ui=jpc-metric-sub class="jpc-metric-sub">authoritative item payouts</div></div>
       <div data-ui=jpc-metric class="jpc-metric"><div data-ui=jpc-metric-label class="jpc-metric-label">Gathering time</div><div data-ui=jpc-sum-gather-time class="jpc-metric-value" id="jpc-sum-gather-time">0s</div><div data-ui=jpc-sum-action-sec class="jpc-metric-sub" id="jpc-sum-action-sec">10s per action</div></div>
       <div data-ui=jpc-metric class="jpc-metric"><div data-ui=jpc-metric-label class="jpc-metric-label">Prospecting time</div><div data-ui=jpc-sum-prospect-time class="jpc-metric-value" id="jpc-sum-prospect-time">0s</div><div data-ui=jpc-metric-sub class="jpc-metric-sub">same Housing timing</div></div>
-      <div data-ui=jpc-metric class="jpc-metric jpc-primary"><div data-ui=jpc-metric-label class="jpc-metric-label">Grand total time</div><div data-ui=jpc-sum-total-time class="jpc-metric-value" id="jpc-sum-total-time">0s</div><div data-ui=jpc-metric-sub class="jpc-metric-sub">gather + prospect</div></div>
+      <div data-ui=jpc-metric class="jpc-metric jpc-primary"><div data-ui=jpc-metric-label class="jpc-metric-label">Grand total time</div><div data-ui=jpc-sum-total-time class="jpc-metric-value" id="jpc-sum-total-time">0s</div><div data-ui=jpc-metric-sub class="jpc-metric-sub" id="jpc-sum-per-item">gather + prospect, per craft</div></div>
       <div data-ui=jpc-metric class="jpc-metric"><div data-ui=jpc-metric-label class="jpc-metric-label">Recipe tier</div><div data-ui=jpc-sum-tier class="jpc-metric-value" id="jpc-sum-tier">T1</div><div data-ui=jpc-sum-jc class="jpc-metric-sub" id="jpc-sum-jc">Jewelcrafting level unknown</div></div>
     </div>
 
@@ -13044,7 +13082,7 @@
       <span data-ui=jpc-detail-text>Expected-value estimates; calculations keep full precision and only the displayed values are rounded.</span>
     </div>
     <div data-ui=jpc-details class="jpc-detail-grid" id="jpc-details"></div>
-    <div data-ui=jpc-footnote class="jpc-footnote">Item Find increases each gem's prospecting chance multiplicatively. 2x Gather Chance increases average ore obtained per mining action. Work Order gold is read from the current item database and is not reconstructed by this calculator.</div>
+    <div data-ui=jpc-footnote class="jpc-footnote">Item Find increases each gem's prospecting chance multiplicatively. 2x Gather Chance increases average ore obtained per mining action. Bonus Craft gives a free extra ring or amulet, so it lowers the average time per item, not the gems one craft needs. Work Order gold is read from the current item database and is not reconstructed by this calculator.</div>
   </div>
 
   <!-- ═══════════════════════════════════════════
@@ -13123,7 +13161,7 @@
           </div>
           <details>
             <summary>Bonus Craft by skill</summary>
-            <p class="hp-muted">Enter only the Bonus Craft that applies to each skill. The planner adds the gear bonuses for Brew, Build and Enhance separately. XP projections include production only. Use Work Orders for turn-in XP.</p>
+            <p class="hp-muted">Blank uses the Bonus Craft on your imported belt, shown in grey. Type a number to try another. The planner adds the gear bonuses for Brew, Build and Enhance separately. XP projections include production only. Use Work Orders for turn-in XP.</p>
             <div class="hp-option-grid">
               <label class="field">Alchemy %<input type="number" min="0" max="100" step="any" data-hp-opt="craftAlchemy"></label>
               <label class="field">Construction %<input type="number" min="0" max="100" step="any" data-hp-opt="craftConstruction"></label>
@@ -14136,7 +14174,7 @@ function constructionLowerTierPicks(tier) {
 }
 
 // Keep the full recipe for destruction refunds. Only raw inputs shifted out
-// of Parts are discounted. Round each material up to whole units.
+// of Parts are discounted. The game rounds each material down (T20 at 50%: 141,333).
 function assemblyInputs(tier, bonusBuild = 0) {
   const t = Number(tier), rows = [];
   const yieldFactor = 1 + Math.min(100, Math.max(0, Number(bonusBuild) || 0)) / 100;
@@ -14145,7 +14183,7 @@ function assemblyInputs(tier, bonusBuild = 0) {
     const shifted = count * (p - 1);
     if (!baseOre && !shifted) return;
     for (const [key, n, label] of [['wood',2,WOOD_NAMES[p]], ['ore',1,ORE_NAMES[p]]]) {
-      rows.push({key, tier:p, label, qty:n*baseOre + Math.ceil(n*shifted/yieldFactor - 1e-9)});
+      rows.push({key, tier:p, label, qty:n*baseOre + Math.floor(n*shifted/yieldFactor + 1e-9)});
     }
   }
   add(t, 200*t, 50*t*t);
@@ -15567,6 +15605,9 @@ function iwApplyXpBonusesFromProfile(profile, nowMs) {
     iwXbWarn('server XP boost is +' + e.server + '%; the Server-wide box adds +25%.');
   iwXbSetCheck('server-bonus', (e.server || 0) > 0);
   iwXbSetCheck('server-supercharge', (e.supercharge || 0) > 0);
+  // Not part of xpBonuses; the profile states it beside them. Absent is not off.
+  if ('serverBoosts' in profile)
+    iwXbSetCheck('server-gather-bonus', Number((profile.serverBoosts || {}).doubleGatherChancePercent) > 0);
   if (e.teamZone !== undefined && e.teamZone !== 10)
     iwXbWarn('team zone bonus is +' + e.teamZone + '%; the Zone Control box adds +10%.');
   iwXbSetCheck('zc-team', (e.teamZone || 0) > 0);
@@ -15714,6 +15755,11 @@ function iwServerGatherBoostPct() {
     + (iwChecked('zc-team') ? IW_ZC_TEAM_GATHER_PCT : 0)
     + iwBeltShowcaseStat(window.IWProfile, 'doubleGather')
     + (iwChecked('camp-gather') ? IW_CAMP_GATHER_PCT : 0);
+}
+// The whole 2x Gather chance for tools that show one figure (Work Orders,
+// Jewelry Calc): gear plus everything above. No gear figure stays "no figure".
+function iwWithGatherBoosts(gear) {
+  return gear == null ? null : Math.round((gear + iwServerGatherBoostPct()) * 10) / 10;
 }
 // The worn belt's 2x Gather or XP per task, from the profile's beltShowcase.
 // The game lists it beside combatStats and flatPerTask, which leave it out.
@@ -16293,8 +16339,59 @@ function companionSkillGateNote(leaf, craftMinLevel) {
 function iwCraftPct(id) {
   return Math.min(100,Math.max(0,Number(document.getElementById(id)?.value)||0));
 }
-function iwInputYield(leaf) {
-  return leaf==='smelt'||leaf==='tailor_weave' ? 1+iwCraftPct('input-craft')/100 : 1;
+// ── BONUS CRAFT (v9.3) ────────────────────────────────────────────────
+// The Artisan's Belt's chance of a free extra copy of what you craft. The
+// profile gives it per crafting skill in beltShowcase.craftNumbers (family
+// signatures and named charms raise one skill only) and, like the belt's 2x
+// Gather, leaves it out of combatStats. With no skill: the best skill's
+// figure, which is what the game's own profile card prints.
+function iwBonusCraftPct(skill, profile = window.IWProfile) {
+  const sc = profile && profile.beltShowcase;
+  const by = sc && sc.kind !== 'combat' && sc.craftNumbers;
+  if (!by) return 0;
+  const n = skill ? Number(by[skill]) : Math.max(...Object.values(by).map(Number));
+  return n > 0 ? Math.min(100, n) : 0;
+}
+// The whole chance the game rolls: the gear's own stat ('Enhance', 'Brew',
+// 'Enchant' or 'Build') plus the belt. The two add up; 100% is the cap.
+function iwExtraCopyPct(stat, skill, profile = window.IWProfile) {
+  const gear = Number(((profile && profile.combatStats) || {})['bonus' + stat + 'ChancePercent']) || 0;
+  return Math.min(100, Math.round((Math.max(0, gear) + iwBonusCraftPct(skill, profile)) * 100) / 100);
+}
+// Chance that one action of this leaf gives a free extra item. From the game
+// client and /wiki/artisan-belt: never plates, cut gems, prospecting,
+// material upgrades or Assembly.
+function iwExtraOutputPct(leaf, profile = window.IWProfile) {
+  if (leaf === 'alchemy') return iwExtraCopyPct('Brew', 'alchemy', profile);
+  if (leaf === 'construct_parts' || leaf === 'construct_camp') return iwCraftPct('parts-build');
+  if (/^spell_(?!harvest)/.test(leaf)) return iwCraftPct('cache-enchant');
+  // shortcut: a Cut Gem's one bar uses the Jewelcrafting figure, not Smithing's; split the field if that ever matters.
+  if (/^(smelt|tailor_weave|jewel_ring|jewel_amulet)$/.test(leaf)) return iwCraftPct('input-craft');
+  if (/^(smith_(boots|legs|chest|shield|sword|warded)|tailor_(hood|robe|gloves|leggings|boots|cloak))$/.test(leaf))
+    return Math.min(100, iwCraftPct('input-craft') + iwExtraCopyPct('Enhance', null, { combatStats: profile && profile.combatStats }));
+  return 0;
+}
+function iwInputYield(leaf) { return 1 + iwExtraOutputPct(leaf) / 100; }
+// A fresh import fills the Calculator's three fields. 'input-craft' depends on
+// the chosen skill, so choosing one refills it (skillOnly), but only while it
+// still holds one of the profile's own figures or the untouched 0: a restored
+// page picks its skill again after IWStore is done. What the player typed stays.
+function iwFillBonusCraft(profile, skillOnly) {
+  if (!profile || !(profile.combatStats || profile.beltShowcase)) return;
+  if (typeof window.iwStoreIsRestoring === 'function' && window.iwStoreIsRestoring()) return;
+  const set = (id, v) => {
+    const el = document.getElementById(id);
+    if (!el || el.value === String(v)) return;
+    el.value = v;
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  const craftEl = document.getElementById('input-craft');
+  const own = Object.values((profile.beltShowcase || {}).craftNumbers || {}).map(Number);
+  if (!skillOnly || !craftEl || !Number(craftEl.value) || own.includes(Number(craftEl.value)))
+    set('input-craft', iwBonusCraftPct(appState.selectedSkillGroup, profile));
+  if (skillOnly) return;
+  set('cache-enchant', iwExtraCopyPct('Enchant', 'spellcrafting', profile));
+  set('parts-build', iwExtraCopyPct('Build', 'construction', profile));
 }
 function iwRunicOdds(itemFind) {
   // The wiki gives cumulative chances ("this grade or better").
@@ -16316,6 +16413,7 @@ function iwRefreshCraftView(){
   const a=appState.selectedAction;
   if(a && appState.activeTier) onTierSelect(appState.activeTier);
   calculate();
+  if(window.iwRenderVillageAddons) window.iwRenderVillageAddons();
 }
 function getActions(tier, skill, effLevel) {
   const t = parseInt(tier);
@@ -17810,6 +17908,8 @@ function showLookupResult(skill, tier) {
     } else {
       outEl.innerHTML = iwItemRefIfKnown(raw) || iwTipEsc(raw);
     }
+    const copyPct = iwExtraOutputPct(skill);
+    if (copyPct) outEl.innerHTML += ` · +${+copyPct.toFixed(1)}% chance of a free extra`;
   }
 
   // v42.6: pending-source strip. Driven off the action object, so any
@@ -18645,8 +18745,9 @@ function calculate() {
 
   const rphEl    = document.getElementById('res-rph');
   const rphSubEl = document.getElementById('res-rph-sub');
-  rphEl.textContent = fmt(actPerHour * resourcesPerAction);
-  rphSubEl.textContent = (gatherOn && gatherPct > 0)
+  const copyPct  = iwExtraOutputPct(leafSkill);
+  rphEl.textContent = fmt(actPerHour * resourcesPerAction * (1 + copyPct / 100));
+  rphSubEl.textContent = copyPct ? `${(1 + copyPct / 100).toFixed(2)} avg per action, with extra copies` : (gatherOn && gatherPct > 0)
     ? resourcesPerAction.toFixed(2) + ' avg per action'
     : '1 per action';
 
@@ -19751,6 +19852,7 @@ function upstreamTimePerInput(skill, tier) {
       const perBar = (SMELT_TIME + ore * ORE_TIME)/iwInputYield('smelt');
       return { perUnit: perBar,
                note: `+${r1(perBar)}s / bar (smelt ${SMELT_TIME}s + ${ore}×${r1(ORE_TIME)}s ore` +
+                     (iwInputYield('smelt') > 1 ? `, ×${iwInputYield('smelt').toFixed(2)} bars` : '') +
                      (GY > 1 ? `, ×${r1(GY)} gather yield)` : `)`) };
     }
 
@@ -19781,6 +19883,7 @@ function upstreamTimePerInput(skill, tier) {
       const perCloth = (WEAVE_TIME + fibre * HERB_TIME)/iwInputYield('tailor_weave');
       return { perUnit: perCloth,
                note: `+${r1(perCloth)}s / cloth (weave ${WEAVE_TIME}s + ${fibre}×${r1(HERB_TIME)}s fibre` +
+                     (iwInputYield('tailor_weave') > 1 ? `, ×${iwInputYield('tailor_weave').toFixed(2)} cloth` : '') +
                      (GY > 1 ? `, ×${r1(GY)} gather yield)` : `)`) };
     }
 
@@ -20059,6 +20162,7 @@ function evaluateCraftLoop(leaf, tier, level) {
       oreTime,
     },
     barsPerCraft,
+    inputPerCraft,
     xpPerUnit,
     timePerUnit,
     ehpPerSec,
@@ -20211,7 +20315,7 @@ function calculateBracketEfficiency(skill, tier, level) {
               // as a settled result.
               const pend = loop.threadPending
                 ? ` \u2014 excl. 5 Silkbind Spools' acquisition time (base find rate unmodelled)` : '';
-              return `loop: 1 craft + ${loop.barsPerCraft} ${act}s (${act} XP counted)${pend}`;
+              return `loop: 1 craft + ${+loop.barsPerCraft.toFixed(2)} ${act}s (${act} XP counted)${pend}`;
             })();
         cand.grade      = efficiencyGrade(loop.ehpPerSec);
       }
@@ -20307,7 +20411,7 @@ function createPlanStep(fromLevel, toLevel, candidate, curXPOffset, extra) {
           ? (L.crossBar
             ? `≈ ${L.produce.count.toLocaleString()} prospect attempts per craft (expected, RNG) — bar smelt/mine time included here`
             : `≈ ${L.produce.count.toLocaleString()} prospect attempts per craft (expected, gems are RNG drops)`)
-          : `${L.produce.count} ${L.produce.producerName}s per craft`,
+          : `${+L.produce.count.toFixed(2)} ${producerVocab(L.produce.leaf, L.produce.producerName).verb.toLowerCase()}s per craft`,
       },
       {
         kind: 'craft',
@@ -20332,7 +20436,8 @@ function createPlanStep(fromLevel, toLevel, candidate, curXPOffset, extra) {
       actions    : smeltCount + craftCount,
       timeSec    : smeltTime + craftTime,
       rawTimeSec : rawSmelt + rawCraft,
-      resources  : smeltCount,            // total producer actions
+      // Units used, not producer actions: Bonus Craft and 2x Gather make more than one an action.
+      resources  : isGem ? smeltCount : units * L.inputPerCraft,
       resourceLabel: isGem ? 'prospect attempts'
                            : producerVocab(L.produce.leaf, L.produce.producerName).nouns,
       xpPerHour  : candidate.ehpPerHour,
@@ -32594,10 +32699,8 @@ syncDailyBoostFromWiki();
     if(!Number.isFinite(v)) return '—';
     return Math.round(v).toLocaleString();
   }
-  function pctWhole(n){
-    var v = Number(n);
-    return Number.isFinite(v) ? (Math.round(v).toLocaleString() + '%') : '—';
-  }
+  // Whole numbers, except Bonus Craft: a few percent, shown to one decimal in game.
+  function tidy(key,n){ return key==='itemfind' ? Math.max(0,Math.round(n)) : Math.min(key==='craft'?100:Infinity,Math.max(0,Math.round(n*10)/10)); }
   function duration(seconds){
     var s = Math.max(0, Math.round(Number(seconds) || 0));
     var d = Math.floor(s/86400); s %= 86400;
@@ -32674,7 +32777,8 @@ syncDailyBoostFromWiki();
       effectiveLevel:effective,
       equipmentBonus:equipmentBonus,
       itemFind:firstNumber(stats.itemFindPercent,stats.item_find_percent,bonuses.item_find_percent),
-      gather:firstNumber(stats.doubleGatherChancePercent,stats.double_gather_chance_percent,bonuses.double_gather_percent),
+      gather:iwWithGatherBoosts(firstNumber(stats.doubleGatherChancePercent,stats.double_gather_chance_percent,bonuses.double_gather_percent)),
+      craft:p ? iwBonusCraftPct('jewelcrafting',p) : null,
       housing:firstNumber(p&&p.housingTier,p&&p.account_status&&p.account_status.housing_tier)
     };
   }
@@ -32726,16 +32830,17 @@ syncDailyBoostFromWiki();
 
     var fields=[
       {key:'itemfind',value:s.itemFind,label:'Item Find'},
-      {key:'gather',value:s.gather,label:'2x Gather Chance'}
+      {key:'gather',value:s.gather,label:'2x Gather Chance'},
+      {key:'craft',value:s.craft,label:'Bonus Craft'}
     ];
     fields.forEach(function(f){
       var cb=el('jpc-'+f.key+'-custom'), input=el('jpc-'+f.key), source=el('jpc-'+f.key+'-source');
       var custom=!!(cb&&cb.checked);
-      if(!custom && input) input.value=String(Math.max(0,Math.round(f.value==null?0:f.value)));
+      if(!custom && input) input.value=String(tidy(f.key,f.value==null?0:f.value));
       if(source){
         source.textContent=custom
           ? 'Custom override · profile unchanged'
-          : (f.value==null ? 'No imported value · using 0%' : ('Player import · '+pctWhole(f.value)));
+          : (f.value==null ? 'No imported value · using 0%' : ('Player import · '+tidy(f.key,f.value).toLocaleString()+'%'+(f.key==='gather' ? ' · gear, belt and Calculator boosts' : '')));
       }
       setCustomEnabled(f.key,custom);
     });
@@ -32759,7 +32864,7 @@ syncDailyBoostFromWiki();
   function usedNumber(key){
     var input=el('jpc-'+key);
     var n=input ? Number(input.value) : 0;
-    return Number.isFinite(n) ? Math.max(0,Math.round(n)) : null;
+    return Number.isFinite(n) ? tidy(key,n) : null;
   }
   function usedHouse(){
     var h=el('jpc-house'), n=h?Number(h.value):0;
@@ -32799,9 +32904,10 @@ syncDailyBoostFromWiki();
     var recipe=currentRecipe();
     var itemFind=usedNumber('itemfind');
     var gather=usedNumber('gather');
+    var craft=usedNumber('craft');
     var housing=usedHouse();
-    if(itemFind==null || gather==null){
-      showError('Item Find and 2x Gather Chance must be valid whole numbers.');
+    if(itemFind==null || gather==null || craft==null){
+      showError('Item Find, 2x Gather Chance and Bonus Craft must be valid numbers.');
       return;
     }
     showError('');
@@ -32873,11 +32979,13 @@ syncDailyBoostFromWiki();
     if(el('jpc-sum-attempts')) el('jpc-sum-attempts').textContent=whole(totals.attempts);
     if(el('jpc-sum-ore')) el('jpc-sum-ore').textContent=whole(totals.ore);
     if(el('jpc-sum-mining')) el('jpc-sum-mining').textContent=whole(totals.mining);
-    if(el('jpc-sum-yield')) el('jpc-sum-yield').textContent=whole(orePerMining)+' avg ore/action';
+    if(el('jpc-sum-yield')) el('jpc-sum-yield').textContent=+orePerMining.toFixed(2)+' avg ore/action';
     if(el('jpc-sum-value')) el('jpc-sum-value').textContent=whole(totals.value)+'g';
     if(el('jpc-sum-gather-time')) el('jpc-sum-gather-time').textContent=duration(totals.gatherTime);
     if(el('jpc-sum-prospect-time')) el('jpc-sum-prospect-time').textContent=duration(totals.prospectTime);
     if(el('jpc-sum-total-time')) el('jpc-sum-total-time').textContent=duration(totals.gatherTime+totals.prospectTime);
+    if(el('jpc-sum-per-item')) el('jpc-sum-per-item').textContent='gather + prospect, per craft'+
+      (craft ? ' · avg '+duration((totals.gatherTime+totals.prospectTime)/(1+craft/100))+' per item with +'+craft+'% Bonus Craft' : '');
     if(el('jpc-sum-action-sec')) el('jpc-sum-action-sec').textContent=whole(secondsPerAction)+'s per action';
   }
   function bindCustom(key){
@@ -32894,7 +33002,7 @@ syncDailyBoostFromWiki();
       field.addEventListener(field.tagName==='SELECT'?'change':'input',calculate);
       if(field.tagName!=='SELECT') field.addEventListener('change',function(){
         var n=Number(field.value);
-        if(Number.isFinite(n)) field.value=String(Math.max(0,Math.round(n)));
+        if(Number.isFinite(n)) field.value=String(tidy(key,n));
         calculate();
       });
     }
@@ -32908,11 +33016,12 @@ syncDailyBoostFromWiki();
     el('jpc-recipe').addEventListener('change',function(){userPickedRecipe=true;calculate();});
     bindCustom('itemfind');
     bindCustom('gather');
+    bindCustom('craft');
     bindCustom('house');
 
     var reset=el('jpc-use-profile');
     if(reset) reset.addEventListener('click',function(){
-      ['itemfind','gather','house'].forEach(function(k){
+      ['itemfind','gather','craft','house'].forEach(function(k){
         var cb=el('jpc-'+k+'-custom'); if(cb) cb.checked=false;
         setCustomEnabled(k,false);
       });
@@ -37978,6 +38087,13 @@ function syncCombatLevel(val) {
      'achievementXpBoostPercent','unlockedAchievementKeys','equippedTitleKey'].forEach(function(k){
       if (player[k] !== undefined && player[k] !== null) seed[k] = clone(player[k]);
     });
+    // Bonus Craft: the game client reads player.artisanBeltBySkill[skill].craftChance.
+    var bySkill = player.artisanBeltBySkill, craft = {};
+    Object.keys(bySkill && typeof bySkill === 'object' ? bySkill : {}).forEach(function(k){
+      var n = Number(bySkill[k] && bySkill[k].craftChance);
+      if (n > 0) craft[k] = n;
+    });
+    if (Object.keys(craft).length) seed.beltShowcase = { kind:'artisan', craftNumbers:craft };
     return seed;
   }
 
@@ -39018,20 +39134,19 @@ var ALCHEMY_BOARD_RATE = 2.0125; // 1.4 × 1.15 × 1.25
     var stats=prof.combatStats||prof.combat_stats||{};
     var bonuses=prof.bonuses||{};
     var housing=firstNumber(prof.housingTier, prof.account_status&&prof.account_status.housing_tier);
-    var gather=firstNumber(stats.doubleGatherChancePercent, stats.double_gather_chance_percent, bonuses.double_gather_percent);
+    var gather=iwWithGatherBoosts(firstNumber(stats.doubleGatherChancePercent, stats.double_gather_chance_percent, bonuses.double_gather_percent));
     var brew=firstNumber(stats.bonusBrewChancePercent, stats.bonus_brew_chance_percent, bonuses.bonus_brew_percent);
     var enhance=firstNumber(stats.bonusEnhanceChancePercent, stats.bonus_enhance_chance_percent, bonuses.bonus_enhance_percent);
     var build=firstNumber(stats.bonusBuildChancePercent, stats.bonus_build_chance_percent, bonuses.bonus_build_percent);
     var goldFind=firstNumber(stats.goldFindPercent, stats.gold_find_percent, bonuses.gold_find_percent);
     if(housing!=null)setVal('wo-house',Math.max(0,Math.min(5,Math.round(housing))));
-    // Round to match the field's own step="1" and the whole-number value the
-    // in-game Character Stats screen shows. The API can return a fractional
-    // percent, which previously landed in the box verbatim.
-    if(gather!=null)setVal('wo-gather',Math.max(0,Math.round(gather)));
-    // Both step="1", same rounding rule as wo-gather / wo-house above.
+    // One decimal: the belt gives fractions (10.5%). The other fields round to
+    // the whole number the in-game Character Stats screen shows.
+    if(gather!=null)setVal('wo-gather',Math.max(0,gather));
     if(brew!=null)setVal('wo-brew',Math.max(0,Math.min(100,Math.round(brew))));
     if(enhance!=null)setVal('wo-enhance',Math.max(0,Math.min(100,Math.round(enhance))));
     if(build!=null)setVal('wo-build',Math.max(0,Math.min(100,Math.round(build))));
+    setVal('wo-craft',iwBonusCraftPct(null,prof));
     if(goldFind!=null)setVal('wo-gold',Math.max(0,Math.round(goldFind)));
     if(state){
       var who=prof.displayName||prof.username||prof.name||'profile';
@@ -39091,10 +39206,16 @@ var ALCHEMY_BOARD_RATE = 2.0125; // 1.4 × 1.15 × 1.25
   // so the gold-vs-2x-Gather chart (v6.7) can run it at every gather value.
   // It goes through orderModel(), like the Housing Planner, so the table,
   // the chart and the planner share one set of order maths.
+  // The field holds the best skill's figure; while it is still the profile's,
+  // each order uses its own skill's. Gear rows cover Smithing and Tailoring:
+  // no charm raises Tailoring alone, so Smithing's is the better of the two.
+  function craftFor(name,bc,prof) {
+    if(!bc||bc!==iwBonusCraftPct(null,prof))return bc;
+    return iwBonusCraftPct(name==='Potions'?'alchemy':name==='Construction'?'construction':'smithing',prof);
+  }
   function compute(p) {
-    var inp={housing:p.housing,gather:p.gp,brew:p.bp,enhance:p.ep,build:p.bb,craft:p.bc};
     return NAMES.map(function(name){
-      var m=orderModel(name,p.tier,inp); if(!m)return null;
+      var m=orderModel(name,p.tier,{housing:p.housing,gather:p.gp,brew:p.bp,enhance:p.ep,build:p.bb,craft:craftFor(name,p.bc)}); if(!m)return null;
       return m.finish(maxWhole(m.sec),p.goldPct);
     }).filter(Boolean);
   }
@@ -39593,10 +39714,14 @@ var ALCHEMY_BOARD_RATE = 2.0125; // 1.4 × 1.15 × 1.25
       } finally { boxes.forEach(function(b,i){b.checked=was[i];}); }
     } else fail.push('order-type filter boxes missing from the Work Order markup');
 
-    // Chart panel controls: 7 dials, each driving a real "Your setup" field,
+    var belt={beltShowcase:{kind:'artisan',craftNumbers:{smithing:10.9,tailoring:6.9,alchemy:7.9,construction:6.9}}};
+    if([craftFor('Chest',10.9,belt),craftFor('Potions',10.9,belt),craftFor('Construction',10.9,belt),craftFor('Potions',5,belt)].join()!=='10.9,7.9,6.9,5')
+      fail.push('Bonus Craft should follow each order\'s own skill until the field is edited');
+
+    // Chart panel controls: 8 dials, each driving a real "Your setup" field,
     // and one toggle chip per order type.
     var dials=document.querySelectorAll('#tab-work-order [data-wo-dial]');
-    if(dials.length!==7) fail.push('chart panel should have 7 dials; got '+dials.length);
+    if(dials.length!==8) fail.push('chart panel should have 8 dials; got '+dials.length);
     [].forEach.call(dials,function(d){ if(!document.getElementById(d.getAttribute('data-wo-dial'))) fail.push('dial '+d.getAttribute('data-wo-dial')+' drives no setup field'); });
     if(document.getElementById('wo-gather-legend')){
       renderOrderChips();
@@ -39970,7 +40095,7 @@ var ALCHEMY_BOARD_RATE = 2.0125; // 1.4 × 1.15 × 1.25
   // their own atlas art now, so each name is worth a tooltip trigger. itemRef
   // falls back to the escaped label, which is exactly what this printed before.
   function costLine(tier) {
-    var bill = assemblyInputs(tier);
+    var bill = assemblyInputs(tier, iwCraftPct('parts-build'));
     return bill.map(function (r) {
       return r.qty.toLocaleString() + ' ' + itemRef(r.label);
     }).join(', ');
@@ -39987,7 +40112,7 @@ var ALCHEMY_BOARD_RATE = 2.0125; // 1.4 × 1.15 × 1.25
     html += '<p class="va-intro">' +
       '1 slot per housing tier (capped at 5). Only one of each building type ' +
       'may be installed at once. Destroying an installed add-on refunds 25% ' +
-      'of its Assembly cost.</p>';
+      'of its Assembly cost (the full cost, before Bonus Build).</p>';
 
     if (!n) {
       html += '<div data-ui=village-housing-required class="va-locked">' +
@@ -40018,7 +40143,7 @@ var ALCHEMY_BOARD_RATE = 2.0125; // 1.4 × 1.15 × 1.25
       html += '</div>';
       if (b) {
         html += '<div data-ui=village-slot-buffs class="va-slot-buffs">' + esc(buffLine(b)) + '</div>';
-        html += '<details data-ui=village-slot-panel-details class="va-cost"><summary data-ui=village-slot-panel-details-summary class="va-cost-summary">Assembly cost</summary>' +
+        html += '<details data-ui=village-slot-panel-details class="va-cost"><summary data-ui=village-slot-panel-details-summary class="va-cost-summary">Assembly cost' + (iwCraftPct('parts-build') ? ' with +' + iwCraftPct('parts-build') + '% Bonus Build' : '') + '</summary>' +
           '<div data-ui=village-assembly-cost class="va-cost-lines">' + costLine(tier) + '</div></details>';
       }
       html += '</div>';
@@ -41441,7 +41566,7 @@ var ALCHEMY_BOARD_RATE = 2.0125; // 1.4 × 1.15 × 1.25
   'use strict';
   var HP = window.iwHousingPlan;
   var STORE_KEY = 'iwHousingPlanV1';
-  var DEFAULT_OPTS = { upgrades: true, source: 'market', daily: true, stock: true, gfMode: 'auto', gfLoadout: null, craftAlchemy: 0, craftConstruction: 0, craftSmithing: 0, craftTailoring: 0 };
+  var DEFAULT_OPTS = { upgrades: true, source: 'market', daily: true, stock: true, gfMode: 'auto', gfLoadout: null, craftAlchemy: null, craftConstruction: null, craftSmithing: null, craftTailoring: null };
   var state = readStore();
   var runToken = 0, timer = null, wired = false, last = null;
 
@@ -41452,6 +41577,11 @@ var ALCHEMY_BOARD_RATE = 2.0125; // 1.4 × 1.15 × 1.25
     s.goal = Number(s.goal) || 5;
     s.costs = (s.costs && typeof s.costs === 'object') ? s.costs : {};
     s.opts = Object.assign({}, DEFAULT_OPTS, s.opts || {});
+    // Before v9.3 an untouched Bonus Craft was saved as 0; blank now means the belt's.
+    if (!s.opts.craftFromBelt) {
+      Object.keys(DEFAULT_OPTS).forEach(function (k) { if (/^craft/.test(k)) s.opts[k] = s.opts[k] || null; });
+      s.opts.craftFromBelt = true;
+    }
     if (['owned', 'self', 'market', 'any'].indexOf(s.opts.source) < 0) s.opts.source = 'market';
     s.pj = (s.pj && (s.pj.v === 1 || s.pj.v === 2)) ? s.pj : null;
     return s;
@@ -41548,19 +41678,20 @@ var ALCHEMY_BOARD_RATE = 2.0125; // 1.4 × 1.15 × 1.25
       }
     }
   }
-  // ── player.json: imported on Start, kept by this planner ─────────
+  // ── player.json: imported on Start or in the Build Lab, kept by this planner ─
   function sq(sel) { return document.querySelector('#iw-import-private ' + sel); }
+  function pjEach(sel, fn) { document.querySelectorAll('[data-pj-box] ' + sel).forEach(fn); }
   function pjStatus(kind, msg) {
-    var el = sq('[data-pj-status]');
-    if (!el) return;
-    el.setAttribute('data-state', kind);
-    el.textContent = msg || '';
-    show(el, !!msg);
+    pjEach('[data-pj-status]', function (el) {
+      el.setAttribute('data-state', kind);
+      el.textContent = msg || '';
+      show(el, !!msg);
+    });
   }
   /** Start's line for the player.json held now: whose it is, what came in, how old. */
   function renderStart(note) {
     var pj = state.pj;
-    show(sq('[data-pj-action="forget"]'), pj);
+    pjEach('[data-pj-action="forget"]', function (el) { show(el, pj); });
     if (!pj) return pjStatus('info', note);
     var p = profile(), days = Math.floor((Date.now() - (pj.renderedAt || Date.now())) / 86400000), warn = note ? [note] : [];
     if (days > 2) warn.push('It is ' + days + ' days old: import a fresh one for current levels and stock.');
@@ -41578,33 +41709,36 @@ var ALCHEMY_BOARD_RATE = 2.0125; // 1.4 × 1.15 × 1.25
     HP._clearCaches();
     changed();
   }
-  function importPlayerJson(text) {
+  function importPlayerJson(text, box) {
     try { keepPlayerJson(text); }
     catch (e) { return pjStatus('err', 'Import failed: ' + e.message); }
     // The Gear tab and the Build Lab read the same file. It never replaces an imported profile.
     if (!window.iwPlayerLoadouts.importText(text)) renderStart('This browser would not save the loadouts for Gear.');
-    togglePaste(false);
-    sq('[data-pj-paste] textarea').value = '';
+    togglePaste(box, false);
+    box.querySelector('[data-pj-paste] textarea').value = '';
   }
-  function togglePaste(open) {
-    show(sq('[data-pj-paste]'), open, 'flex');
-    sq('[data-pj-action="toggle-paste"]').setAttribute('aria-expanded', open);
-    if (open) sq('[data-pj-paste] textarea').focus();
+  function togglePaste(box, open) {
+    show(box.querySelector('[data-pj-paste]'), open, 'flex');
+    box.querySelector('[data-pj-action="toggle-paste"]').setAttribute('aria-expanded', open);
+    if (open) box.querySelector('[data-pj-paste] textarea').focus();
   }
-  function wireStart() {
-    var box = document.getElementById('iw-import-private'), file = sq('[data-pj-file]');
+  /** Wires one [data-pj-box] of import controls; done() runs after an import or a removal. */
+  function wirePlayerJson(box, done) {
     if (!box) return;
+    var file = box.querySelector('[data-pj-file]');
+    function take(text) { importPlayerJson(text, box); if (done) done(); }
     box.addEventListener('click', function (e) {
       var b = e.target.closest('[data-pj-action]'), a = b && b.getAttribute('data-pj-action');
       if (a === 'pick') file.click();
-      else if (a === 'toggle-paste') togglePaste(sq('[data-pj-paste]').hidden);
-      else if (a === 'paste-import') importPlayerJson(sq('[data-pj-paste] textarea').value);
+      else if (a === 'toggle-paste') togglePaste(box, box.querySelector('[data-pj-paste]').hidden);
+      else if (a === 'paste-import') take(box.querySelector('[data-pj-paste] textarea').value);
       else if (a === 'forget') {
         state.pj = null; writeStore(); HP._clearCaches();
         window.iwPlayerLoadouts.forget();
         changed();
         renderStart('Removed from this device. Loadouts you saved yourself are still in Gear.');
-        sq('[data-pj-action="pick"]').focus();
+        box.querySelector('[data-pj-action="pick"]').focus();
+        if (done) done();
       }
     });
     file.addEventListener('change', function () {
@@ -41612,7 +41746,7 @@ var ALCHEMY_BOARD_RATE = 2.0125; // 1.4 × 1.15 × 1.25
       if (!f) return;
       if (f.size > 10 * 1024 * 1024) return pjStatus('err', 'Import failed: that file is over 10 MB, so it is not player.json.');
       var rd = new FileReader();
-      rd.onload = function () { importPlayerJson(String(rd.result || '')); file.value = ''; };
+      rd.onload = function () { take(String(rd.result || '')); file.value = ''; };
       rd.onerror = function () { pjStatus('err', 'That file could not be read.'); };
       rd.readAsText(f);
     });
@@ -41658,10 +41792,12 @@ var ALCHEMY_BOARD_RATE = 2.0125; // 1.4 × 1.15 × 1.25
   }
 
   // ── Options ──────────────────────────────────────────────────────
+  function beltCraft(k) { return iwBonusCraftPct(k.slice(5).toLowerCase(), profile()); }
+  function craftOf(k) { return state.opts[k] == null ? beltCraft(k) : state.opts[k]; }
   function ctxOpts() {
     return { upgrades: state.opts.upgrades, upgradeSource: state.opts.source, daily: state.opts.daily, useStock: state.opts.stock,
-             bonusCraft: { alchemy: state.opts.craftAlchemy, construction: state.opts.craftConstruction,
-        smithing: state.opts.craftSmithing, tailoring: state.opts.craftTailoring },
+             bonusCraft: { alchemy: craftOf('craftAlchemy'), construction: craftOf('craftConstruction'),
+        smithing: craftOf('craftSmithing'), tailoring: craftOf('craftTailoring') },
       gfMode: state.opts.gfMode, goldFindLoadout: state.opts.gfLoadout, startMs: Date.now() };
   }
   function renderOptions() {
@@ -41670,6 +41806,7 @@ var ALCHEMY_BOARD_RATE = 2.0125; // 1.4 × 1.15 × 1.25
       var k = el.getAttribute('data-hp-opt');
       if (el.type === 'checkbox') el.checked = !!state.opts[k];
       else if (k !== 'gfLoadout') el.value = state.opts[k];
+      if (el.type === 'number') el.placeholder = beltCraft(k);
     });
     show(q('[data-hp="source-field"]'), !!state.opts.upgrades, 'flex');
     show(q('[data-hp="gf-loadout-field"]'), state.opts.gfMode === 'loadout' && !!state.pj, 'flex');
@@ -41877,7 +42014,7 @@ var ALCHEMY_BOARD_RATE = 2.0125; // 1.4 × 1.15 × 1.25
       if (t.matches('[data-hp="goal"]')) { state.goal = Number(t.value) || 5; writeStore(); renderGoal(); schedule(); return; }
       if (t.matches('[data-hp-opt]')) {
         var k = t.getAttribute('data-hp-opt');
-        state.opts[k] = t.type === 'checkbox' ? t.checked : t.type === 'number' ? Math.min(100, Math.max(0, Number(t.value) || 0)) : t.value;
+        state.opts[k] = t.type === 'checkbox' ? t.checked : t.type === 'number' ? (t.value === '' ? null : Math.min(100, Math.max(0, Number(t.value) || 0))) : t.value;
         writeStore(); renderOptions(); if (k === 'gfLoadout' || k === 'gfMode') renderPj(); schedule(); return;
       }
     });
@@ -41908,7 +42045,7 @@ var ALCHEMY_BOARD_RATE = 2.0125; // 1.4 × 1.15 × 1.25
         sq('[data-pj-action="pick"]').focus({ preventScroll: true });
       }
     });
-    wireStart();
+    wirePlayerJson(document.getElementById('iw-import-private'));
     window.addEventListener('iw:profile', changed);
   }
   function isActive() { var r = pane(); return !!(r && r.classList.contains('active')); }
@@ -41919,7 +42056,8 @@ var ALCHEMY_BOARD_RATE = 2.0125; // 1.4 × 1.15 × 1.25
     if (!last) schedule();
   };
   window.iwKeepPlayerJson = keepPlayerJson;
-  window.iwHousingPlannerState = function () { return { state: state, last: last }; };
+  window.iwWirePlayerJson = wirePlayerJson;
+  window.iwHousingPlannerState = function () { return { state: state, last: last, paint: renderAll }; };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wire); else wire();
 })();
 
@@ -45414,7 +45552,7 @@ var ALCHEMY_BOARD_RATE = 2.0125; // 1.4 × 1.15 × 1.25
     var ids = ['skill-boost-skill','server-bonus','zc-team','zc-leaderboard',
       'new-player-promo','boss-active','xp-per-task','potion-tier','potion-super',
       'race-select','achievement-xp','guild-hall-level','hollow-rider-active',
-      'server-supercharge','camp-xp','camp-gather'];
+      'server-supercharge','camp-xp','camp-gather','server-gather-bonus'];
     var controls = [], keepLive = {}, keepStorage = {}, storageRead = {};
     var keepProfile, keepMemo, keepOverride, keepEventOverride, keepRestoring;
     var hadEventOverride, hadRestoring, keepProfileSkills, keepBreakdown, keepUi = [], touched = false;
@@ -45565,6 +45703,30 @@ var ALCHEMY_BOARD_RATE = 2.0125; // 1.4 × 1.15 × 1.25
       iwApplyXpBonusesFromProfile(extra, now);
       eq('gear flat control includes the belt', g('xp-per-task').value, '177');
       eq('belt 2x Gather', iwBeltShowcaseStat(extra, 'doubleGather'), 13.9);
+      // Work Orders and the Jewelry Calc: gear + belt + zone 10 + server 25.
+      g('server-gather-bonus').checked = false;
+      extra.serverBoosts = { doubleGatherChancePercent:25 };
+      iwApplyXpBonusesFromProfile(extra, now);
+      eq('server 2x Gather boost imported on', g('server-gather-bonus').checked, true);
+      extra.combatStats = Object.assign({}, extra.combatStats, { doubleGatherChancePercent:10 });
+      var custom = g('jpc-gather-custom'), wasCustom = custom.checked, state = g('wo-profile-state');
+      var woKeep = [].map.call(document.querySelectorAll('#tab-work-order input, #tab-work-order select'), function(el){ return [el, el.value]; });
+      var stateKeep = state && [state.textContent, state.className];
+      custom.checked = false;
+      window.iwWorkOrderAutofill();
+      window.iwJewelryEnter();
+      var got = [g('wo-gather').value, g('jpc-gather').value].join();
+      woKeep.forEach(function(k){ k[0].value = k[1]; });
+      if(state){ state.textContent = stateKeep[0]; state.className = stateKeep[1]; }
+      custom.checked = wasCustom;
+      eq('Work Orders and Jewelry Calc count gear, belt, zone and server', got, '58.9,58.9');
+      eq('no gear figure is not zero', iwWithGatherBoosts(null), null);
+      delete extra.serverBoosts;
+      iwApplyXpBonusesFromProfile(extra, now);
+      eq('a profile without serverBoosts leaves the box alone', g('server-gather-bonus').checked, true);
+      extra.serverBoosts = null;
+      iwApplyXpBonusesFromProfile(extra, now);
+      eq('no server boost unticks the box', g('server-gather-bonus').checked, false);
       var war = { beltShowcase:{ kind:'combat', numbers:{ xpPerFight:4, itemFind:3 } } };
       eq('Warrior\'s Belt XP/task counts in tasks', iwBeltShowcaseStat(war, 'xpTask'), 4);
       eq('Warrior\'s Belt has no 2x Gather', iwBeltShowcaseStat(war, 'doubleGather'), 0);
@@ -45677,7 +45839,7 @@ var ALCHEMY_BOARD_RATE = 2.0125; // 1.4 × 1.15 × 1.25
         window.removeEventListener('iw:profile', stopProfile, true);
         window.removeEventListener('input', stopControlEvent, true);
         window.removeEventListener('change', stopControlEvent, true);
-        restore('recalculate restored controls', function(){ if(typeof calculate === 'function') calculate(); });
+        restore('recalculate restored controls', function(){ if(typeof calculate === 'function') calculate(); window.iwJewelryEnter(); });
       }
     }
     if(fail.length && typeof console !== 'undefined') console.warn('[Profile XP bonuses] FAILED:', fail.join(' | '));
@@ -46496,7 +46658,7 @@ var ALCHEMY_BOARD_RATE = 2.0125; // 1.4 × 1.15 × 1.25
       var loop = evaluateCraftLoop('tailor_cloak',1);
       ok('T1 Cloak loop missing', !!loop);
       if(loop){
-        eq('T1 Cloak loop cloth count', loop.barsPerCraft, 4);
+        eq('T1 Cloak loop cloth count', loop.inputPerCraft, 4);
         eq('T1 Cloak loop Thread load remains null', loop.thread, null);
         eq('T1 Cloak loop Thread pending flag', loop.threadPending, true);
       }
@@ -49618,9 +49780,64 @@ var ALCHEMY_BOARD_RATE = 2.0125; // 1.4 × 1.15 × 1.25
     check('helm enchant cap', [iwEnchantValue('helmet',34),iwEnchantValue('gloves',34)], [23,34]);
     check('T20 Assembly in raw materials', assemblyInputs(20).reduce((n,r)=>n+r.qty*(r.key==='parts'?3:1),0), 332760);
     check('Bonus Build leaves original T1 inputs alone',assemblyInputs(1,100),assemblyInputs(1,0));
+    check('T20 Assembly at 50% Bonus Build (wiki)',assemblyInputs(20,50).filter(r=>r.tier===20).map(r=>r.qty),[4000,141333,70666]);
     check('Parts catch-up floor',constructionPartsXpForLevel(TIER_LVL[24],1),Math.round(SMELT_XP[24]*0.95));
     check('Parts own tier',constructionPartsXpForLevel(TIER_LVL[24],24),SMELT_XP[24]);
     return failures;
+  };
+  // SUITE AI — Bonus Craft (v9.3). The fixture is the shape of Curtis's profile
+  // of 2026-12-31: 6.9% in every crafting skill, 31% Bonus Build on gear.
+  window.iwBonusCraftSelfCheck = function(){
+    var fail = [];
+    function eq(label, got, want){ if (JSON.stringify(got) !== JSON.stringify(want)) fail.push(label + ': got ' + JSON.stringify(got) + ', expected ' + JSON.stringify(want)); }
+    var P = { combatStats:{ bonusBuildChancePercent:31, bonusEnhanceChancePercent:10, bonusBrewChancePercent:0, bonusEnchantChancePercent:0 },
+      beltShowcase:{ kind:'artisan', gatherNumbers:{ doubleGather:10.5 },
+        craftNumbers:{ smithing:6.9, tailoring:6.9, alchemy:9.9, construction:6.9, spellcrafting:6.9, jewelcrafting:6.9 } } };
+    eq('per skill', ['smithing','alchemy','mining'].map(function(k){ return iwBonusCraftPct(k, P); }), [6.9, 9.9, 0]);
+    eq('no skill gives the best one', iwBonusCraftPct(null, P), 9.9);
+    eq('no belt, Warrior\'s Belt, empty numbers', [{}, { beltShowcase:{ kind:'combat', craftNumbers:{ smithing:5 } } }, { beltShowcase:{ craftNumbers:{} } }]
+      .map(function(p){ return iwBonusCraftPct(null, p); }), [0, 0, 0]);
+    eq('gear and belt add up', iwExtraCopyPct('Build', 'construction', P), 37.9);
+    eq('capped at one extra copy', iwExtraCopyPct('Build', 'construction', { combatStats:{ bonusBuildChancePercent:97 }, beltShowcase:P.beltShowcase }), 100);
+
+    var ids = ['input-craft','cache-enchant','parts-build'], els = ids.map(function(id){ return document.getElementById(id); });
+    if (!els.every(Boolean)) return fail.concat('Bonus Craft fields missing from the Calculator');
+    var keep = els.map(function(el){ return el.value; }), keepGroup = appState.selectedSkillGroup;
+    var keepRestoring = window.iwStoreIsRestoring;
+    try {
+      appState.selectedSkillGroup = 'smithing';
+      els.forEach(function(el){ el.value = '1'; });
+      window.iwStoreIsRestoring = function(){ return true; };
+      iwFillBonusCraft(P);
+      eq('a saved page keeps what was typed', els.map(function(el){ return el.value; }), ['1','1','1']);
+      window.iwStoreIsRestoring = function(){ return false; };
+      iwFillBonusCraft(P);
+      eq('an import fills the fields', els.map(function(el){ return el.value; }), ['6.9','6.9','37.9']);
+      appState.selectedSkillGroup = 'alchemy';
+      iwFillBonusCraft(P, true);
+      eq('choosing a skill switches to its figure', els[0].value, '9.9');
+      els[0].value = '12.5';
+      iwFillBonusCraft(P, true);
+      eq('choosing a skill keeps a typed figure', els[0].value, '12.5');
+      appState.selectedSkillGroup = 'smithing';
+      els[0].value = '6.9';
+      eq('what gets a free copy', ['smelt','tailor_weave','smith_chest','tailor_cloak','alchemy','construct_parts','construct_camp','spell_ring','spell_cache','spell_lesser_cache','jewel_ring','jewel_amulet']
+        .map(function(l){ return +iwExtraOutputPct(l, P).toFixed(2); }), [6.9, 6.9, 16.9, 16.9, 9.9, 37.9, 37.9, 6.9, 6.9, 6.9, 6.9, 6.9]);
+      eq('what never does', ['smith_plate','smith_core_upgrade','tailor_thread_upgrade','construct_assemble','spell_harvest','jewel_cutgem','jewel_prospect','mining','combat']
+        .filter(function(l){ return iwExtraOutputPct(l, P) !== 0; }), []);
+      var withBelt = evaluateCraftLoop('smith_chest', 20, 77), bars = SMITH_CHEST_INPUTS[20];
+      els[0].value = '0';
+      var without = evaluateCraftLoop('smith_chest', 20, 77);
+      eq('fewer smelts for the same bars', [+(without.barsPerCraft / withBelt.barsPerCraft).toFixed(6), withBelt.inputPerCraft], [1.069, bars]);
+      eq('XP per craft is not raised', withBelt.craft.xpPerUnit, without.craft.xpPerUnit);
+    } catch (err) { fail.push('suite threw: ' + (err && err.message || err)); }
+    finally {
+      window.iwStoreIsRestoring = keepRestoring;
+      appState.selectedSkillGroup = keepGroup;
+      els.forEach(function(el, i){ el.value = keep[i]; });
+      iwRefreshCraftView();
+    }
+    return fail;
   };
   window.iwReleaseCandidateSelfCheck=function(){
     var fail=[];
@@ -49668,7 +49885,8 @@ var ALCHEMY_BOARD_RATE = 2.0125; // 1.4 × 1.15 × 1.25
         ['December 2026 patch (AE)',window.iwDecember2026PatchSelfCheck],
         ['December 31 patch (AF)',window.iwDecember31PatchSelfCheck],
         ['Build Lab (AG)',window.iwBuildLabSelfCheck],
-        ['World (AH)',window.iwWorldSelfCheck]
+        ['World (AH)',window.iwWorldSelfCheck],
+        ['Bonus Craft (AI)',window.iwBonusCraftSelfCheck]
       ];
       suites.forEach(function(pair){
         if(typeof pair[1]!=='function')return;
@@ -49727,7 +49945,7 @@ var ALCHEMY_BOARD_RATE = 2.0125; // 1.4 × 1.15 × 1.25
 
 <!-- Construction & Village Planner: consumes the shared data after all toolkit modules load. -->
 <script src="./assets/construction-planner-engine.js?v=20261231"></script>
-<script src="./assets/construction-planner.js?v=20261231"></script>
+<script src="./assets/construction-planner.js?v=20261231b"></script>
 <script>
 (function () {
   'use strict';
@@ -49771,6 +49989,7 @@ var ALCHEMY_BOARD_RATE = 2.0125; // 1.4 × 1.15 × 1.25
         });
         var house = document.getElementById('housing-tier');
         return {housing:house?Number(house.value):0,levels:levels,gatherYield:iwGatherYield(),
+          bonusBuild:iwCraftPct('parts-build'),
           source:window.IWProfile?'Imported base + equipment':'Manual / toolkit'};
       }
     });
@@ -49782,8 +50001,8 @@ var ALCHEMY_BOARD_RATE = 2.0125; // 1.4 × 1.15 × 1.25
 </script>
 
 <!-- Quick search and the Build Lab (v8.2): last, so every engine global exists. -->
-<script src="./assets/toolkit-ui.js?v=9.0.7"></script>
-<script src="./assets/world.js?v=9.2.0"></script>
+<script src="./assets/toolkit-ui.js?v=9.3.0"></script>
+<script src="./assets/world.js?v=9.3.0"></script>
 
 <script>
 /* ════════════════════════════════════════════════════════════════════

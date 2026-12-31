@@ -35,6 +35,15 @@ test('manual overrides survive a new profile while unknown values follow the too
   assert.equal(setup.gatherYield,1.75);
 });
 
+test('Bonus Build follows the toolkit until typed, and an old saved 0 counts as untouched', () => {
+  const ctx={bonusBuild:37.9}, used=raw=>resolveSetup(normalizeState(raw),ctx,{}).bonusBuild;
+  assert.equal(used({}),37.9);
+  assert.equal(used({version:1,bonusBuild:0}),37.9);
+  assert.equal(used({version:1,bonusBuild:12}),12);
+  assert.equal(used(normalizeState({version:2,bonusBuild:0})),0);
+  assert.equal(resolveSetup(normalizeState({}),{},{}).bonusBuild,0);
+});
+
 test('display lineup applies installed, planned, then preview precedence', () => {
   const result=displayLineup({
     selectedSlot:0,targetTier:3,

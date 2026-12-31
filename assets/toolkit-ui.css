@@ -107,6 +107,8 @@ details.panel[open] > .panel-body { animation: labDrop .25s ease-out; }
 .bl-gap { flex: 1; }
 .bl-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-bottom: 12px; font-size: 13px; color: var(--text-2); }
 .bl-tool-set { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+.bl-import { margin-bottom: 12px; }
+.bl-import .imp-part { border: 0; }
 .bl-level { display: inline-flex; align-items: center; gap: 8px; }
 .bl-tools input[type="number"] { width: 68px; min-height: 34px; padding: 4px 8px; }
 .bl-check { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; }

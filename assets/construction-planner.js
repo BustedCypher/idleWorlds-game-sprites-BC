@@ -32,7 +32,7 @@
       var n = number(r.stock[key],0,Number.MAX_SAFE_INTEGER,true);
       if (n != null) stock[key] = n;
     });
-    return {version:1,bonusBuild:number(r.bonusBuild,0,100,false)||0,housing:number(r.housing,0,5,true),levels:levels,gatherYield:number(r.gatherYield,1,1000,false),
+    return {version:2,bonusBuild:r.version===2 ? number(r.bonusBuild,0,100,false) : number(r.bonusBuild,0,100,false)||null,housing:number(r.housing,0,5,true),levels:levels,gatherYield:number(r.gatherYield,1,1000,false),
       installed:slots(r.installed),planned:slots(r.planned),stock:stock,
       selectedSlot:number(r.selectedSlot,0,4,true) || 0,targetTier:number(r.targetTier,1,34,true) || 1,
       stage:number(r.stage,0,3,true) || 0,scope:r.scope === 'plan' ? 'plan' : 'selected'};
@@ -45,7 +45,8 @@
       levels[k] = value == null ? null : value + ((currentSkills || {})[k] || 0);
     });
     return {housing:state.housing != null ? state.housing : (number(c.housing,0,5,true) || 0),
-      levels:levels,baseLevels:baseLevels,gatherYield:state.gatherYield != null ? state.gatherYield : number(c.gatherYield,1,1000,false)};
+      levels:levels,baseLevels:baseLevels,gatherYield:state.gatherYield != null ? state.gatherYield : number(c.gatherYield,1,1000,false),
+      bonusBuild:state.bonusBuild != null ? state.bonusBuild : (number(c.bonusBuild,0,100,false) || 0)};
   }
   function displayLineup(state, village) {
     var capacity = village && Number.isInteger(village.capacity) ? village.capacity : 0;
@@ -90,7 +91,7 @@
       if (saveFailed) announce('Browser storage is unavailable. Changes last for this visit only.');
     }
     function announce(message) { var e = $('[data-cv-message]'); if (e) e.textContent = message; }
-    function building(t) { return o.adapter.building(t,state.bonusBuild); }
+    function building(t) { return o.adapter.building(t,setup.bonusBuild); }
     function label(k) { return STAT_NAMES[k] || SKILL_NAMES[k] || k; }
     function stat(k,v,includeName) { return (v >= 0 ? '+' : '') + fmt(v) + (['goldFind','itemFind','doubleGather'].includes(k) ? '%' : '') + (includeName ? ' '+label(k) : ''); }
     function sprite(t) { return o.art('construction_building_tier_'+t,building(t).name,'🏛️'); }
@@ -109,7 +110,7 @@
       setup = resolveSetup(state,context,currentBonuses.skills);
     }
     function plannedTiers() { return state.planned.filter(function(t,i){return t != null && i<village.capacity && t!==state.installed[i];}); }
-    function timing() { return {woodcuttingSeconds:o.seconds(10,setup.housing),miningSeconds:o.seconds(10,setup.housing),partsSeconds:o.seconds(10,setup.housing),assemblySeconds:o.seconds(o.assemblySeconds,setup.housing),gatherYield:setup.gatherYield,bonusBuild:state.bonusBuild}; }
+    function timing() { return {woodcuttingSeconds:o.seconds(10,setup.housing),miningSeconds:o.seconds(10,setup.housing),partsSeconds:o.seconds(10,setup.housing),assemblySeconds:o.seconds(o.assemblySeconds,setup.housing),gatherYield:setup.gatherYield,bonusBuild:setup.bonusBuild}; }
     function duplicate(t,slot) { return state.installed.some(function(current,i){return i<village.capacity && i!==slot && (state.planned[i] || current)===t;}); }
     function recipeGates(t) {
       var req = 1+(t-1)*4, out = [];
@@ -141,7 +142,7 @@
           <label>Construction<input type="number" min="1" max="999" step="1" data-cv-field="construction" placeholder="Enter level"><small data-cv-level-note="construction"></small></label>
           <label>Woodcutting<input type="number" min="1" max="999" step="1" data-cv-field="woodcutting" placeholder="Enter level"><small data-cv-level-note="woodcutting"></small></label>
           <label>Mining<input type="number" min="1" max="999" step="1" data-cv-field="mining" placeholder="Enter level"><small data-cv-level-note="mining"></small></label>
-          <label>Bonus Build %<input type="number" min="0" max="100" step="any" data-cv-field="bonusBuild"><small>Include applicable Bonus Craft. Savings apply to shifted raw inputs only.</small></label>
+          <label>Bonus Build %<input type="number" min="0" max="100" step="any" data-cv-field="bonusBuild"><small data-cv-build-note></small></label>
           <label>Gather yield<input type="number" min="1" max="1000" step="0.01" data-cv-field="gatherYield" placeholder="Units / action"><small>Current units per action</small></label></div>
         <details data-ui=cv-assumptions class="cv-assumptions"><summary data-ui=cv-assumptions-summary>Player values and timing</summary><p>Skill inputs are base + equipment, before village bonuses. Confirmed current buildings add their skill bonuses below. The Gear tab's hypothetical add-ons are excluded. Gather yield comes from your current toolkit settings; adjust it if your in-game value differs. Planned buffs are never applied to their own construction.</p><p>Time estimates use the toolkit's housing-adjusted action durations and expected gathering yield. They assume continuous actions, current levels and no travel delay or future level-ups. Woodcutting and Construction are free for all players.</p></details>
       </div>
@@ -182,7 +183,8 @@
         var e = $('[data-cv-field="'+k+'"]'); if (document.activeElement!==e) e.value = setup.baseLevels[k] == null ? '' : setup.baseLevels[k];
         $('[data-cv-level-note="'+k+'"]').textContent = (state.levels[k] == null ? (context.source || 'Toolkit') : 'Manual')+' · Effective '+fmt(setup.levels[k]);
       });
-      var bb=$('[data-cv-field="bonusBuild"]'); if (document.activeElement!==bb) bb.value=state.bonusBuild||0;
+      var bb=$('[data-cv-field="bonusBuild"]'); if (document.activeElement!==bb) bb.value=setup.bonusBuild;
+      $('[data-cv-build-note]').textContent=(state.bonusBuild==null ? 'Following the Calculator: gear plus belt Bonus Craft' : 'Manual. Clear to follow your profile')+'. Saves only the raw inputs moved out of Parts.';
       var gy=$('[data-cv-field="gatherYield"]');if(document.activeElement!==gy)gy.value=setup.gatherYield==null?'':setup.gatherYield;
       $('[data-cv-source]').textContent = 'Current village: manual · Player values: '+(state.housing!=null || state.gatherYield!=null || SKILLS.some(function(k){return state.levels[k]!=null;}) ? 'manual / toolkit' : (context.source || 'toolkit'));
     }
@@ -326,7 +328,7 @@
       var e=event.target;
       if(e.dataset.cvField){if(!e.checkValidity()){e.setAttribute('aria-invalid','true');refreshResults(true);return;}e.setAttribute('aria-invalid','false');var field=e.dataset.cvField;
         if(field==='housing')state.housing=number(e.value,0,5,true);
-        else if(field==='bonusBuild')state.bonusBuild=number(e.value,0,100,false)||0;
+        else if(field==='bonusBuild')state.bonusBuild=number(e.value,0,100,false);
         else if(field==='gatherYield')state.gatherYield=number(e.value,1,1000,false);
         else state.levels[field]=number(e.value,1,999,true);
         save();render();

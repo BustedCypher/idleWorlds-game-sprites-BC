@@ -65,7 +65,7 @@ contains it — the rest of the page keeps working, so a broken block looks like
 
 ## Self-checks — use them
 
-Forty-four regression suites ship inside the file and are the safety net for
+Forty-five regression suites ship inside the file and are the safety net for
 every change. Run them from **Settings → Developer → Run engine self-checks**,
 or from the console:
 
@@ -96,7 +96,25 @@ Suites: `iwAugust2026RegressionSelfCheck` (A) · `iwItemDataBridgeSelfCheck` (B)
 `iwRaidGuideSelfCheck` (V) · `iwLevelPaidGatheringSelfCheck` (W) ·
 `iwNovember2026ItemsSelfCheck` (X) · `iwGuildHallXpSelfCheck` (Y) · `iwServerGatherBoostSelfCheck` (Z) · `iwSmithedSocketsSelfCheck` (AA) · `iwProfileXpBonusesSelfCheck` (AB) ·
 `iwGemDropChanceSelfCheck` (AC) · `iwBeltPlannerSelfCheck` (AD) · `iwDecember2026PatchSelfCheck` (AE) ·
-`iwDecember31PatchSelfCheck` (AF) · `iwBuildLabSelfCheck` (AG) · `iwWorldSelfCheck` (AH).
+`iwDecember31PatchSelfCheck` (AF) · `iwBuildLabSelfCheck` (AG) · `iwWorldSelfCheck` (AH) ·
+`iwBonusCraftSelfCheck` (AI).
+
+Suite AI covers Bonus Craft from the Artisan's Belt (v9.3; search `SUITE AI`).
+Read 2026-12-31 from the live profile API, the client bundle and
+`/wiki/artisan-belt`. Rules it depends on:
+- It arrives as `beltShowcase.craftNumbers`, one figure per crafting skill, and
+  is **not** in `combatStats`. Read it only through `iwBonusCraftPct(skill)`;
+  some charms and family sets raise one skill only, so pass the skill.
+- It adds to the gear stat (Enhance, Brew, Enchant, Build) and stops at one
+  extra copy at 100%: `iwExtraCopyPct()`, `iwExtraOutputPct(leaf)`.
+- It never applies to plates, planks, cut gems, prospecting, or the enhance and
+  Super Potion rolls. XP is paid per craft, not per item.
+- Assembly: Bonus Build plus the belt cuts only the raw inputs moved out of
+  Building Parts, and rounds **down** (`assemblyInputs`).
+- A fresh import fills the controls (`iwFillBonusCraft`); IWStore replay must
+  not. In the Housing Planner a blank box means the belt's own figure.
+- The player.json path (`artisanBeltBySkill[skill].craftChance`) was read off
+  the client and has **not** been tried on a real file.
 
 Suite AH covers the world edition (v9.0; `assets/world.js` + `world.css`): the
 scenery, the Start dashboard, Progress and the World Atlas. Rules it depends on:
@@ -154,6 +172,9 @@ Rules it depends on:
   tooltip on hover and keyboard focus, while the click stays the control's.
   Use it for any control that already has a click; `iwItemRef()` takes the
   click for the tooltip.
+- It takes player.json too: `importBox()` clones Start's own controls and
+  `iwWirePlayerJson(box, done)` (Housing Planner script) wires them. Every
+  `[data-pj-box]` shows the same status; never write a second importer.
 - Its controls carry no ids, so IWStore never sees them. State:
   `iwBuildLabV1`. It never writes to the Gear tab's plan.
 - The same file holds quick search (Ctrl+K). After any change to it or to
@@ -234,6 +255,7 @@ every multi-source item (Upgrade Orbs: 6 sources) loses all but one.
 Suite AB covers the profile `xpBonuses` import (search `SUITE AB`): all ten
 skills' parts and effective percentages, multiple Skill Boosts, imported
 server/ZC/team/flats, same-day daily flags (including a known empty set),
+the server 2x Gather box from `serverBoosts`,
 no catch-up even when an old profile flags it, housing-independent flat XP and the game breakdown row.
 Fresh imports prefill the controls; IWStore replay must never reapply them,
 and `#new-player-promo` stays manual. Skill Boost chips share the hidden
@@ -253,7 +275,9 @@ rings/amulets/relics.
 Suite Z covers the server-wide 2x Gather boost row in Your bonuses (game patch
 10-14.11; search `SUITE Z — SERVER-WIDE`): +25 points of 2x Gather chance on
 top of the gear's, read through `iwServerGatherBoostPct()` by every gather
-path, and applied even with no gear gather.
+path, and applied even with no gear gather. Tools that show one figure (Work
+Orders, Jewelry Calc) take gear plus all of it from `iwWithGatherBoosts(gear)`
+(v9.3, pinned in suite AB). Camp boxes stay manual.
 
 Suite Y covers the Guild Hall XP bonus (game patches 11-02.199/.200; search
 `SUITE Y — GUILD HALL`). The game's client gives a skill `2 × guild_hall +
@@ -643,7 +667,8 @@ re-push shows up on the next load.
 
 ## Repo contents
 
-- `index.html` — **the working file**, v9.2, live since 2026-12-31. v9.2 puts
+- `index.html` — **the working file**, v9.3 (v9.2 is live since 2026-12-31).
+  v9.3 counts the belt's Bonus Craft in every crafting tool (suite AI). v9.2 puts
   both imports side by side on Start (suite S). v9.1 adds Item Find odds to
   the Atlas, item tooltips, favourites, a side armoury and level-following
   builds to the Build Lab. v9.0 is the world

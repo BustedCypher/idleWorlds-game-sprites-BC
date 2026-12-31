@@ -617,6 +617,8 @@
         '<button type="button" data-bl-do="copy">Copy A to B</button>' +
         '<button type="button" data-bl-do="dice">🎲 Surprise me</button>' +
       '</span></div>' +
+      '<details class="panel bl-import"><summary class="panel-head"><span class="dot"></span>Import your loadouts (player.json)</summary>' +
+        '<div class="panel-body imp-part"></div></details>' +
       '<div class="bl-arena"><div class="bl-embers" aria-hidden="true">' + embers + '</div>' + side('a') +
         '<section class="bl-duel" aria-label="Stat comparison">' +
           '<p class="bl-verdict" role="status"></p>' +
@@ -649,6 +651,19 @@
           '<button type="button" data-bl-do="reset-target">Reset targets</button></div></div></section>' +
       '<section class="panel bl-raids"><h3 class="panel-head"><span class="dot"></span>Ready for a raid?</h3><div class="panel-body">' +
         '<p>The gear resist and combat level each boss asks for, with Ward up. A minus shows how much resist a build is short.</p><div class="bl-bosses"></div></div></section>';
+  }
+
+  /** Start's player.json controls again, for players who skipped them there. */
+  function importBox(box, done) {
+    box.setAttribute('data-pj-box', '');
+    box.innerHTML = '<p>Adds the loadouts you saved in the game to both “Gear from” menus. Open <a href="https://idleworlds.com/api/player" target="_blank" rel="noopener">idleworlds.com/api/player</a> while signed in to the game, then save the page or copy all of it. It is read on this device only, and is the same import as Personal details on Start.</p>';
+    ['.imp-row', '[data-pj-paste]', '[data-pj-status]'].forEach(function (sel) {
+      box.appendChild($('#iw-import-private ' + sel).cloneNode(true));
+    });
+    $('[data-pj-paste]', box).hidden = true;
+    $('[data-pj-paste]', box).style.display = 'none';
+    $('[data-pj-action="toggle-paste"]', box).setAttribute('aria-expanded', 'false');
+    window.iwWirePlayerJson(box, done);
   }
 
   /** Where this exact build sits in the favourites, or -1. */
@@ -1136,12 +1151,15 @@
     if (refit().length) save();   // the level can change on another tab
     if (!root.firstChild) {
       skeleton();
+      importBox($('.bl-import .imp-part', root), paint);
       root.addEventListener('click', onClick);
       root.addEventListener('change', onChange);
       root.addEventListener('input', function (e) {
         if (e.target.dataset.blWeight) $('output', e.target.parentNode).textContent = Number(e.target.value) || 'off';
       });
     }
+    // Open only while there is nothing from player.json to pick.
+    $('.bl-import', root).open = !window.iwPlayerLoadouts.list().some(function (l) { return l.origin !== 'user'; });
     paint();
   }
   /** "Try it" from anywhere: put one item into Build B. */
@@ -1374,6 +1392,31 @@
       } finally { state = real; }
       ok('a link never follows the level', !decode(encode(best)).auto);
       ok('a hostile marker is dropped', !clean({ auto: { of: 'goal:evil', lv: 5 } }).auto && !clean({ auto: { of: 'target', lv: 'x' } }).auto);
+      // 10. player.json can be imported here, and lands on Start and in the menus.
+      var hp = window.iwHousingPlannerState(), heldPj = hp.state.pj, heldGf = hp.state.opts.gfLoadout, box = document.createElement('div'), calls = 0;
+      box.hidden = true;
+      document.body.appendChild(box);
+      try {
+        importBox(box, function () { calls++; });
+        var paste = function (text) { $('textarea', box).value = text; $('[data-pj-action="paste-import"]', box).click(); };
+        var says = function (where) { return $('[data-pj-status]', where).textContent; }, start = $('#iw-import-private');
+        paste('{"no":1}');
+        ok('a wrong file is refused, not half-read', /^Import failed/.test(says(box)) && hp.state.pj === heldPj);
+        paste(JSON.stringify({ renderedAt: Date.now(), player: { id: 'build-lab-probe', displayName: 'build-lab-probe', equippedHelmetKey: 'bloodstone_helm_plus_4',
+          loadouts: [{ id: 'LAB1', name: 'Lab probe', slots: { helmet: { itemKey: 'bloodstone_helm_plus_4', variantId: null } } }] },
+          skills: [{ key: 'combat', name: 'Combat', level: 62, xp: 1 }],
+          inventory: [{ id: 'h', itemKey: 'bloodstone_helm_plus_4', variantId: null, item: { key: 'bloodstone_helm_plus_4', name: 'Bloodstone Helm+4', equipmentSlot: 'helmet' } }] }));
+        ok('the import (worn gear and one loadout) is reported here and on Start (' + says(box) + ')', /^build-lab-probe: 2 loadouts,/.test(says(box)) && says(start) === says(box));
+        ok('the lab repaints after each try', calls === 2);
+        var got = window.iwPlayerLoadouts.list().filter(function (l) { return l.name === 'Lab probe'; })[0];
+        ok('the loadout becomes a build', !!got && loadoutBuild(got).slots.helmet.id === 'bloodstone_helm_plus_4');
+        ok('its controls carry no ids', !$('[id]', box));
+      } finally {
+        box.remove();
+        hp.state.pj = heldPj; hp.state.opts.gfLoadout = heldGf;
+        window.iwHousingPlan._clearCaches();
+        hp.paint();
+      }
       ok('goal is restored', IW_GEAR_GOAL === goal);
       ok('the live gem became a lab gem', worn.slots.chest.g[0] === 11);
       ok('known gear carries the standard tooltip', /data-iw-hover-item="bloodstone_helm_plus_4"/.test(tip('bloodstone_helm_plus_4', 'Bloodstone Helm+4')));
