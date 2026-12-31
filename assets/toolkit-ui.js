@@ -1,7 +1,8 @@
 /* ════════════════════════════════════════════════════════════════════
    TOOLKIT UI (v8.2) — quick search and the Build Lab
    ────────────────────────────────────────────────────────────────────
-   Loaded by index.html after every engine script. It owns NO game rules:
+   Loaded by index.html after every engine script. It owns ONE game rule, the
+   zone fight (see "Win chance"); everything else is the engine's:
    item stats come from iwParseGearStats, sets from iwActiveSetsForSlots,
    sockets from iwSlotSocketsFor, gems from CUT_GEM_EFFECT, "best for"
    builds from iwBuildGoalLoadout and boss resist from the Raid Guides.
@@ -27,7 +28,7 @@
   var KEY = 'iwBuildLabV1';
   var SHARE = '#build=';
   var STATS = [
-    ['atk', 'Attack', ''], ['atkPct', '% Attack', '%'], ['def', 'Defence', ''],
+    ['atk', 'Attack', ''], ['atkPct', '% Attack', '%'], ['def', 'Defence', ''], ['hp', 'Health', ''],
     ['xpPerTask', 'XP per task', ''], ['gather', '2x Gather', '%'], ['itemFind', 'Item Find', '%'],
     ['goldFind', 'Gold Find', '%'], ['fire', 'Fire Resist', ''], ['frost', 'Frost Resist', ''],
     ['lightning', 'Lightning Resist', ''], ['warfare', 'Warfare', '']
@@ -63,7 +64,7 @@
   function itemStats(row) {
     var c = items(), s = c.stats.get(row.id);
     if (!s) {
-      s = Object.assign({}, iwParseGearStats(row), { atkPct: iwItemAtkPct(row) });
+      s = Object.assign({}, iwParseGearStats(row), { atkPct: iwItemAtkPct(row), hp: Number(row.hp) || 0 });
       c.stats.set(row.id, s);
     }
     return s;
@@ -77,14 +78,43 @@
     return '+' + fx.value + STAT_UNIT[fx.stat] + ' ' + STAT_LABEL[fx.stat];
   }
 
+  /** What a slot can be finished with, one at a time: 'e12' is a tier 12
+      enchant, 'p12' a tier 12 plate (a plate replaces the enchant in game). */
+  function modsFor(slot) {
+    var c = items(), out = c.mods && c.mods[slot];
+    if (out) return out;
+    out = [];
+    var en = iwEnchantSlotMeta()[slot], plates = iwPlateMeta();
+    for (var t = 1; t <= 34; t++) {
+      if (en) out.push({ k: 'e' + t, tier: t, stat: en.stat, value: iwEnchantValue(slot, t) });
+      if (plates[t] && plates[t].slots.indexOf(slot) >= 0) out.push({ k: 'p' + t, tier: t, stat: 'def', value: plates[t].def });
+    }
+    (c.mods = c.mods || {})[slot] = out;
+    return out;
+  }
+  function modOf(slot, k) { return modsFor(slot).filter(function (m) { return m.k === k; })[0] || null; }
+  /** ATK and DEF potions by item id. XP potions change no stat shown here. */
+  function potions() {
+    var c = items();
+    if (!c.pots) {
+      c.pots = {};
+      ITEM_DB.forEach(function (r) {
+        var m = / (ATK|DEF) Potion$/.test(r.name) && /\+(\d+) (ATK|DEF) for/.exec(iwEffectText(r));
+        if (m) c.pots[r.id] = { id: r.id, name: r.name, stat: m[2].toLowerCase(), value: Number(m[1]) };
+      });
+    }
+    return c.pots;
+  }
+
   // ── The model: build → totals ─────────────────────────────────────
   function addStats(into, from) {
     STATS.forEach(function (s) { into[s[0]] += Number(from[s[0]]) || 0; });
   }
   function zero() { var t = {}; STATS.forEach(function (s) { t[s[0]] = 0; }); return t; }
 
-  /** Gear + gems + set bonuses. `live` also counts entry.x: the enchants,
-      plates and cloak upgrades that came with imported gear. */
+  /** Gear + gems + set bonuses + chosen enchants, plates and potions. `live`
+      also counts entry.x: the enchants, plates and cloak upgrades that came
+      with imported gear. A chosen enchant or plate (entry.m) replaces x. */
   function evaluate(build, live) {
     var t = zero(), physical = {};
     SLOT_ORDER.forEach(function (slot) {
@@ -99,7 +129,13 @@
         });
       }
       // An item the database does not know has nothing BUT its own numbers.
-      if (e.x && (live || !row)) addStats(t, e.x);
+      var mod = row && e.m && modOf(slot, e.m);
+      if (mod) t[mod.stat] += mod.value;
+      else if (e.x && (live || !row)) addStats(t, e.x);
+    });
+    ['atk', 'def'].forEach(function (k) {
+      var p = build.pot && potions()[build.pot[k]];
+      if (p) t[k] += p.value;
     });
     var sets = iwActiveSetsForSlots(physical, 'balanced') || [];
     sets.forEach(function (s) { addStats(t, iwSetBonusStats(s.bonus)); });
@@ -120,7 +156,8 @@
     var x = {};
     STATS.forEach(function (s) {
       var d = (Number(full[s[0]]) || 0) - (known[s[0]] || 0);
-      if (s[0] !== 'atkPct' && Math.abs(d) > 1e-9) x[s[0]] = d;
+      // The engine's live stats carry neither of these two.
+      if (s[0] !== 'atkPct' && s[0] !== 'hp' && Math.abs(d) > 1e-9) x[s[0]] = d;
     });
     if (Object.keys(x).length) e.x = x;
     return e;
@@ -186,6 +223,261 @@
     return b;
   }
 
+  // ── Win chance: the game client's own estimate, solved exactly ────
+  // Rules from idleworlds.com/wiki/combat-formula; enemy stats and the
+  // elemental penalty from the client bundle (read 2026-12-31). The client
+  // rolls 400 fights for its "% win rate"; this adds up every outcome, so two
+  // builds never differ by luck. Zone figures: idleworlds.com/wiki/zones.
+  var ZONE_ATK = [7, 14, 21, 28, 35, 42, 53, 66, 79, 92, 105, 118, 131, 149, 167, 185, 208, 231, 244, 287, 325, 363, 401, 439, 477, 515, 553, 591, 629, 667, 705, 743, 781, 819];
+  var ZONE_DEF = [3, 8, 13, 19, 25, 32, 42, 54, 66, 79, 92, 106, 120, 139, 158, 178, 203, 229, 245, 291, 332, 374, 416, 459, 502, 545, 588, 632, 676, 721, 766, 811, 856, 902];
+  /** '20' is zone 20's ordinary enemy, '20s' its special one (zone 18 up). */
+  var FIGHTS = {};
+  ZONE_ATK.forEach(function (atk, i) {
+    var zone = i + 1, def = ZONE_DEF[i], hard = zone >= 17 ? 1 + Math.min(.12, .03 + (zone - 17) * .015) : 1;
+    var foe = {
+      zone: zone, rec: atk, atk: Math.max(2, Math.round(atk * hard)), def: Math.max(1, Math.round(def * (zone >= 18 ? hard : 1))),
+      hp: zone === 1 ? 28 : Math.round((24 + 8 * zone + 2 * def + Math.floor(.4 * atk)) * (1 + .85 * (hard - 1)))
+    };
+    FIGHTS[zone] = foe;
+    if (zone >= 18) FIGHTS[zone + 's'] = Object.assign({
+      el: ['fire', 'frost', 'lightning'][(zone - 18) % 3], need: zone < 21 ? 30 : zone < 24 ? 60 : 60 + 15 * Math.ceil((zone - 23) / 3)
+    }, foe);
+  });
+  /** A build's totals plus the level's own stats, as the game adds them. */
+  function fighter(build, t, lv) {
+    var w = rowOf(build.slots.weapon && build.slots.weapon.id);
+    return { atk: Math.round((3 + Math.floor(1.55 * lv) + t.atk) * (1 + t.atkPct / 100)), def: Math.round(2 + Math.floor(.7 * lv) + t.def),
+      hp: 34 + 7 * lv + t.hp, weapon: Number(w && w.atk) || 0, fire: t.fire, frost: t.frost, lightning: t.lightning };
+  }
+  /** Damage → chance for one swing: round(base + 0..5), dodge, double on a crit. */
+  function swing(base, least, crit, dodge) {
+    var out = new Map([[0, dodge]]);
+    for (var k = Math.floor(base); k <= Math.ceil(base + 5); k++) {
+      var p = Math.max(0, Math.min(base + 5, k + .5) - Math.max(base, k - .5)) / 5 * (1 - dodge), d = Math.max(least, k);
+      out.set(d, (out.get(d) || 0) + p * (1 - crit));
+      out.set(2 * d, (out.get(2 * d) || 0) + p * crit);
+    }
+    return out;
+  }
+  function winChance(me, foe) {
+    var short = foe.need ? Math.max(0, foe.need - me[foe.el]) / foe.need : 0;
+    var crit = Math.max(.02, .12 + .008 * me.weapon - .01 * Math.max(0, foe.rec - me.atk)) * (1 - .75 * short);
+    var dodge = Math.max(.03, .1 + .003 * me.def - .002 * foe.atk) * (1 - .75 * short);
+    var foeDodge = Math.min(.4, Math.max(.03, .08 + .002 * foe.def - .0015 * me.atk));
+    var mine = swing(me.atk - .55 * foe.def, 1, Math.min(1, crit), foeDodge);
+    var theirs = swing(foe.atk - .55 * me.def * (1 - .5 * short), 2, .08, Math.min(1, dodge));
+    // Only fights still open are kept, so a map's sum is the chance to stand.
+    function round(sum, hit, hp) {
+      var out = new Map();
+      sum.forEach(function (p, a) { hit.forEach(function (q, d) { if (a + d < hp) out.set(a + d, (out.get(a + d) || 0) + p * q); }); });
+      return out;
+    }
+    function open(m) { var n = 0; m.forEach(function (p) { n += p; }); return n; }
+    var dealt = new Map([[0, 1]]), taken = new Map([[0, 1]]), win = 0;
+    for (var i = 0; i < 3; i++) {   // you swing first, so a kill needs only your last round survived
+      var next = round(dealt, mine, foe.hp);
+      win += (open(dealt) - open(next)) * open(taken);
+      dealt = next;
+      taken = round(taken, theirs, me.hp);
+    }
+    dealt.forEach(function (p, d) { taken.forEach(function (q, h) { if (me.hp - h > foe.hp - d) win += p * q; }); });
+    return win < 1e-9 ? 0 : win > 1 - 1e-9 ? 1 : win;   // rounding dust
+  }
+
+  // ── Build to a target: minimums first, then the priorities ────────
+  var WANTS = STATS.map(function (s) { return s[0]; }).filter(function (k) { return k !== 'atkPct'; });   // % Attack counts inside Attack
+  function cleanWant(raw) {
+    var out = {};
+    WANTS.forEach(function (k) {
+      var r = (raw && raw[k]) || {};
+      out[k] = { min: Math.min(9999, Math.max(0, Math.round(Number(r.min)) || 0)), w: raw ? Math.min(10, Math.max(0, Math.round(Number(r.w)) || 0)) : k === 'atk' ? 10 : 0 };
+    });
+    return out;
+  }
+  /** The set ids a piece counts toward: ask the engine what a doll full of it lights. */
+  function setsOf(row) {
+    var c = items(), memo = c.sets = c.sets || new Map();
+    if (!memo.has(row.id)) memo.set(row.id, setsAt(row, SLOT_ORDER.length).map(function (s) { return s.id; }));
+    return memo.get(row.id);
+  }
+  function setsAt(row, count) {
+    var doll = {};
+    SLOT_ORDER.slice(0, count).forEach(function (s) { doll[s] = { winner: row }; });
+    return iwActiveSetsForSlots(doll, 'balanced') || [];
+  }
+
+  /** want → { build, short: [stats under their minimum] }.
+      shortcut: a local search (single swaps, whole-set swaps, then pairs), so
+      the best mix is not proven. Replace with a solver if a better build turns up. */
+  function optimise(want, lv, plus, addMods, pot) {
+    var KEYS = STATS.map(function (s) { return s[0]; }), PCT = KEYS.indexOf('atkPct'), ATK = KEYS.indexOf('atk'), base = 3 + Math.floor(1.55 * lv);
+    var min = KEYS.map(function (k) { return want[k] ? want[k].min : 0; }), weight = KEYS.map(function (k) { return want[k] ? want[k].w : 0; });
+    var tier = Math.max(iwGemSuggestCap(), maxTierForLevel(lv)), modTier = maxTierForLevel(lv);
+    function vec(o) { return KEYS.map(function (k) { return Number(o[k]) || 0; }); }
+
+    var pool = SLOT_ORDER.map(function (slot) {
+      return families(slot, plus, function (r) { return wearable(r, lv) && iwGearRecommendable(r); }).map(function (r) {
+        return { row: r, v: vec(itemStats(r)), n: socketsOf({ id: r.id }, slot), sets: setsOf(r) };
+      });
+    });
+    // A slider compares like with like: each stat as a share of the most gear can hold.
+    var norm = KEYS.map(function (_, i) {
+      return pool.reduce(function (n, list) { return n + list.reduce(function (m, c) { return Math.max(m, c.v[i]); }, 0); }, 0) || 1;
+    });
+    function rest(v) { return v.reduce(function (n, x, i) { return n + x / norm[i]; }, 0); }
+    function worth(i, x, pct) {
+      if (i === PCT) return 0;
+      var gap = Math.max(0, min[i] - .5 - x), full = i === ATK ? x + (base + x) * pct / 100 : x;   // .5: totals are shown rounded
+      return (weight[i] + 1e-4) * full / norm[i] - (gap ? 1000 * gap / min[i] : 0);
+    }
+
+    // Forget sets that give nothing asked for, then drop every piece another
+    // beats at all that was.
+    var asked = KEYS.map(function (_, i) { return i; }).filter(function (i) { return min[i] || weight[i] || (i === PCT && weight[ATK]); });
+    var useful = {};
+    function helps(row, id) {
+      if (!(id in useful)) useful[id] = setsAt(row, SLOT_ORDER.length).some(function (s) {
+        var v = vec(iwSetBonusStats(s.bonus));
+        return s.id === id && asked.some(function (i) { return v[i] > 0; });
+      });
+      return useful[id];
+    }
+    pool = pool.map(function (list) {
+      list.forEach(function (c) { c.rest = rest(c.v); c.sets = c.sets.filter(function (id) { return helps(c.row, id); }); });
+      function beats(a, b) {
+        return a.n >= b.n && a.rest >= b.rest && asked.every(function (i) { return a.v[i] >= b.v[i]; }) && b.sets.every(function (s) { return a.sets.indexOf(s) >= 0; });
+      }
+      return list.reduce(function (kept, c) {
+        if (kept.some(function (k) { return beats(k, c); })) return kept;
+        return kept.filter(function (k) { return !beats(c, k); }).concat(c);
+      }, []);
+    });
+
+    var gems = {};   // the biggest gem per stat
+    for (var g = 1; g <= tier; g++) { var fx = CUT_GEM_EFFECT[g], i = KEYS.indexOf(fx.stat); if (!gems[i] || fx.value > gems[i].value) gems[i] = { i: i, value: fx.value, k: g }; }
+    gems = Object.keys(gems).map(function (k) { return gems[k]; });
+    var mods = SLOT_ORDER.map(function (slot) {
+      return !addMods ? [] : modsFor(slot).filter(function (m) { return m.tier === modTier; })
+        .map(function (m) { return { i: KEYS.indexOf(m.stat), value: m.value, k: m.k }; });
+    });
+    var drunk = vec(evaluate({ slots: {}, pot: pot }, false).totals), bonus = {};
+    function setBonus(pick) {
+      var n = {}, doll = {};
+      pick.forEach(function (c) { if (c) c.sets.forEach(function (s) { n[s] = (n[s] || 0) + 1; }); });
+      var sig = Object.keys(n).filter(function (s) { return n[s] > 1; }).sort().map(function (s) { return s + n[s]; }).join();
+      if (!bonus[sig]) {
+        pick.forEach(function (c, s) { if (c) doll[SLOT_ORDER[s]] = { winner: c.row }; });
+        bonus[sig] = (sig ? iwActiveSetsForSlots(doll, 'balanced') : []).reduce(function (t, s) {
+          return vec(iwSetBonusStats(s.bonus)).map(function (x, i) { return x + t[i]; });
+        }, vec({}));
+      }
+      return bonus[sig];
+    }
+    /** Totals and score, with every socket and enchant filled where it helps most. */
+    function judge(pick, detail) {
+      var t = drunk.slice(), extra = setBonus(pick), sockets = 0, used = [], fitted = {};
+      for (var i = 0; i < t.length; i++) {
+        t[i] += extra[i];
+        for (var s = 0; s < pick.length; s++) if (pick[s]) t[i] += pick[s].v[i];
+      }
+      function take(list) {
+        var best = null, gain = 0;
+        list.forEach(function (o) {
+          var d = worth(o.i, t[o.i] + o.value, t[PCT]) - worth(o.i, t[o.i], t[PCT]);
+          if (d > gain) { best = o; gain = d; }
+        });
+        if (best) t[best.i] += best.value;
+        return best;
+      }
+      pick.forEach(function (c, s) {
+        if (!c) return;
+        sockets += c.n;
+        var m = take(mods[s]);
+        if (m) fitted[SLOT_ORDER[s]] = m.k;
+      });
+      while (sockets-- > 0) used.push((take(gems) || { k: 0 }).k);
+      var score = t.reduce(function (n, x, i) { return n + worth(i, x, t[PCT]); }, 0);
+      return detail ? { t: t, gems: used, mods: fitted, score: score } : score;
+    }
+
+    var EPS = 1e-9;
+    function climb(pick) {
+      for (var again = true, now = judge(pick); again;) {
+        again = false;
+        pool.forEach(function (list, s) {
+          list.forEach(function (c) {
+            var was = pick[s];
+            if (c === was) return;
+            pick[s] = c;
+            var v = judge(pick);
+            if (v > now + EPS) { now = v; again = true; } else pick[s] = was;
+          });
+        });
+      }
+      return { pick: pick, v: now };
+    }
+    // Every piece count at which some set turns on or grows.
+    var steps = [], seen = {};
+    pool.forEach(function (list) {
+      list.forEach(function (c) {
+        c.sets.forEach(function (id) {
+          if (seen[id]) return;
+          seen[id] = 1;
+          for (var n = 1, last = ''; n <= SLOT_ORDER.length; n++) {
+            var label = setsAt(c.row, n).filter(function (s) { return s.id === id; }).map(function (s) { return s.bonus.label; }).join();
+            if (label !== last) { steps.push({ id: id, n: n }); last = label; }
+          }
+        });
+      });
+    });
+    var best = climb(SLOT_ORDER.map(function () { return null; }));
+    for (var grew = true; grew;) {
+      grew = false;
+      steps.forEach(function (step) {
+        // Swap in the set's pieces where they cost least, then settle.
+        var pick = best.pick.slice(), swaps = [];
+        pool.forEach(function (list, s) {
+          var top = null;
+          list.forEach(function (c) {
+            if (c.sets.indexOf(step.id) < 0) return;
+            var p = best.pick.slice();
+            p[s] = c;
+            var v = judge(p);
+            if (!top || v > top.v) top = { s: s, c: c, v: v };
+          });
+          if (top) swaps.push(top);
+        });
+        if (swaps.length < step.n) return;
+        swaps.sort(function (a, b) { return b.v - a.v; }).slice(0, step.n).forEach(function (w) { pick[w.s] = w.c; });
+        var tried = climb(pick);
+        if (tried.v > best.v + EPS) { best = tried; grew = true; }
+      });
+      if (grew || !min.some(Boolean)) continue;
+      // Two pieces at once: move a minimum from one slot to another.
+      for (var a = 0; a < pool.length && !grew; a++) for (var b = a + 1; b < pool.length && !grew; b++) {
+        pool[a].forEach(function (x) {
+          pool[b].forEach(function (y) {
+            var p = best.pick.slice();
+            p[a] = x; p[b] = y;
+            var v = judge(p);
+            if (v > best.v + EPS) { best = { pick: p, v: v }; grew = true; }
+          });
+        });
+      }
+      if (grew) best = climb(best.pick);
+    }
+
+    var end = judge(best.pick, true), build = { name: 'My target', slots: {} };
+    if (pot) build.pot = pot;
+    best.pick.forEach(function (c, s) {
+      if (!c) return;
+      var slot = SLOT_ORDER[s], e = build.slots[slot] = newEntry(c.row, slot, 0);
+      e.g = e.g.map(function () { return end.gems.shift(); });
+      if (end.mods[slot]) e.m = end.mods[slot];
+    });
+    return { build: build, short: KEYS.filter(function (k, i) { return min[i] && Math.round(end.t[i]) < min[i]; }) };
+  }
+
   // ── Trust boundary: storage and share links ───────────────────────
   function clean(raw) {
     var b = { name: String((raw && raw.name) || 'Build').slice(0, 40), slots: {} };
@@ -205,17 +497,23 @@
         STATS.forEach(function (s) { if (isFinite(e.x[s[0]]) && Number(e.x[s[0]])) x[s[0]] = Number(e.x[s[0]]); });
         if (Object.keys(x).length) out.x = x;
       }
+      if (row && modOf(slot, e.m)) out.m = e.m;
       b.slots[slot] = out;
+    });
+    ['atk', 'def'].forEach(function (k) {
+      var id = raw && raw.pot && raw.pot[k], p = typeof id === 'string' && potions()[id];
+      if (p && p.stat === k) (b.pot = b.pot || {})[k] = id;
     });
     return b;
   }
   function encode(build) {
-    var s = {};
+    var s = {}, m = {};
     SLOT_ORDER.forEach(function (slot) {
       var e = build.slots[slot];
       if (e && e.id) s[slot] = [e.id].concat(e.g);
+      if (e && e.id && e.m) m[slot] = e.m;
     });
-    var bytes = new TextEncoder().encode(JSON.stringify({ n: build.name, s: s }));
+    var bytes = new TextEncoder().encode(JSON.stringify({ n: build.name, s: s, m: m, p: build.pot }));
     return btoa(String.fromCharCode.apply(null, bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   }
   /** Share code → build, or null for anything that is not one. */
@@ -224,8 +522,8 @@
       var bin = atob(String(code).replace(/-/g, '+').replace(/_/g, '/'));
       var raw = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, function (c) { return c.charCodeAt(0); })));
       var slots = {};
-      Object.keys(raw.s).forEach(function (k) { slots[k] = { id: raw.s[k][0], g: raw.s[k].slice(1) }; });
-      var b = clean({ name: raw.n, slots: slots });
+      Object.keys(raw.s).forEach(function (k) { slots[k] = { id: raw.s[k][0], g: raw.s[k].slice(1), m: raw.m && raw.m[k] }; });
+      var b = clean({ name: raw.n, slots: slots, pot: raw.p });
       return Object.keys(b.slots).length ? b : null;
     } catch (e) { return null; }
   }
@@ -237,9 +535,9 @@
     state = {
       a: raw.a ? clean(raw.a) : null, b: raw.b ? clean(raw.b) : null,
       saved: (Array.isArray(raw.saved) ? raw.saved : []).slice(0, 30).map(clean),
-      live: !!raw.live, level: Number(raw.level) || 0,
+      live: !!raw.live, mods: raw.mods !== false, level: Number(raw.level) || 0,
       stat: STAT_LABEL[raw.stat] ? raw.stat : 'atk', plus: raw.plus >= 0 && raw.plus <= 4 ? Number(raw.plus) : 4,
-      wear: raw.wear !== false
+      wear: raw.wear !== false, fight: FIGHTS[raw.fight] ? raw.fight : '', want: cleanWant(raw.want)
     };
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
@@ -268,6 +566,7 @@
   }
   function sideName(side) { return 'Build ' + side.toUpperCase(); }
 
+  var PLUS_OPTIONS = [0, 1, 2, 3, 4].map(function (n) { return '<option value="' + n + '">up to +' + n + '</option>'; }).join('');
   function skeleton() {
     var embers = '';
     for (var i = 0; i < 14; i++)
@@ -276,13 +575,16 @@
       return '<section class="bl-side" data-bl-side="' + k + '" aria-label="' + sideName(k) + '">' +
         '<div class="bl-side-head"><span class="bl-badge" aria-hidden="true">' + k.toUpperCase() + '</span>' +
         '<select data-bl-source="' + k + '" aria-label="Load gear into ' + sideName(k) + '"></select></div>' +
-        '<div class="bl-slots"></div><div class="bl-sets"></div></section>';
+        '<div class="bl-slots"></div><div class="bl-pots">' + ['atk', 'def'].map(function (p) {
+          return '<select data-bl-pot="' + k + '" data-stat="' + p + '" aria-label="' + sideName(k) + ', ' + STAT_LABEL[p] + ' potion"></select>';
+        }).join('') + '</div><div class="bl-sets"></div></section>';
     }
     root.innerHTML =
       '<div class="bl-tools">' +
         '<label class="bl-level">Combat level <input type="number" min="1" max="200" data-bl="level"></label>' +
         '<label class="bl-check"><input type="checkbox" data-bl="live"> Count my live enchants and plates</label>' +
         '<span class="bl-gap"></span>' +
+        '<button type="button" data-bl-do="fresh">Start Build B empty</button>' +
         '<button type="button" data-bl-do="undo">↶ Undo</button>' +
         '<button type="button" data-bl-do="swap">⇄ Swap sides</button>' +
         '<button type="button" data-bl-do="copy">Copy A to B</button>' +
@@ -297,9 +599,26 @@
               '<span class="bl-bar is-a"><i></i></span><span class="bl-name">' + s[1] + '</span>' +
               '<span class="bl-bar is-b"><i></i></span><b class="bl-val" data-v="b">0</b><span class="bl-delta"></span></div>';
           }).join('') + '</div>' +
+          '<div class="bl-fight"><label>Win chance against <select data-bl="fight">' + Object.keys(FIGHTS).map(function (k) {
+            var f = FIGHTS[k];
+            return '<option value="' + k + '">Zone ' + f.zone + (f.el ? ' special enemy (' + f.need + ' ' + STAT_LABEL[f.el] + ')' : '') + '</option>';
+          }).join('') + '</select></label>' +
+            '<div class="bl-odds"><p class="is-a"><b></b><small></small></p><p class="is-b"><b></b><small></small></p></div>' +
+            '<p class="bl-note">An estimate from the game\'s own fight formula, using the combat level above. Village buildings and belt charms are not counted.</p></div>' +
           '<div class="bl-actions"><button type="button" class="bl-primary" data-bl-do="share">Copy link to Build B</button>' +
           '<button type="button" data-bl-do="save">Save Build B</button></div>' +
         '</section>' + side('b') + '</div>' +
+      '<section class="bl-target"><h3>Build to a target</h3>' +
+        '<p>Set the least you will accept, then slide up what matters most. Minimums come first; the sliders share out what is left. The result goes in Build B.</p>' +
+        '<div class="bl-wants">' + WANTS.map(function (k) {
+          return '<div class="bl-want" data-want="' + k + '"><b>' + STAT_LABEL[k] + '</b>' +
+            '<label>At least <input type="number" min="0" max="9999" inputmode="numeric" data-bl-min="' + k + '" aria-label="Minimum ' + STAT_LABEL[k] + '"></label>' +
+            '<input type="range" min="0" max="10" data-bl-weight="' + k + '" aria-label="' + STAT_LABEL[k] + ' priority"><output></output><small></small></div>';
+        }).join('') + '</div>' +
+        '<div class="bl-actions"><label>Upgrades <select data-bl="plus">' + PLUS_OPTIONS + '</select></label>' +
+          '<label class="bl-check"><input type="checkbox" data-bl="mods"> Add enchants and plates</label>' +
+          '<button type="button" class="bl-primary" data-bl-do="target">Find gear for Build B</button>' +
+          '<button type="button" data-bl-do="reset-target">Reset targets</button></div></section>' +
       '<section class="bl-raids"><h3>Ready for a raid?</h3>' +
         '<p>The gear resist and combat level each boss asks for, with Ward up. A minus shows how much resist a build is short.</p><div class="bl-bosses"></div></section>';
   }
@@ -315,8 +634,37 @@
         '" data-slot="' + slot + '" title="' + esc(e ? e.n : 'Empty ' + SLOT_META[slot].label.toLowerCase() + ' slot') +
         '" aria-label="' + esc(sideName(side) + ', ' + SLOT_META[slot].label + ': ' + (e ? e.n : 'empty')) + '">' +
         (e ? icon(e.n, slot) : '<span class="bl-ghost" aria-hidden="true">' + SLOT_META[slot].icon + '</span>') +
-        '<span class="bl-pips" aria-hidden="true">' + pips + '</span></button>';
+        '<span class="bl-pips" aria-hidden="true">' + pips + '</span>' + (e && e.m ? '<span class="bl-mod" aria-hidden="true">✦</span>' : '') + '</button>';
     }).join('');
+    $$('[data-bl-pot]', host).forEach(function (el) {
+      var k = el.dataset.stat, list = potions(), on = b.pot && b.pot[k];
+      el.innerHTML = '<option value="">No ' + k.toUpperCase() + ' potion</option>' + Object.keys(list).filter(function (id) { return list[id].stat === k; })
+        .sort(function (p, q) { return list[p].value - list[q].value; }).map(function (id) {
+          return '<option value="' + esc(id) + '"' + (id === on ? ' selected' : '') + '>+' + list[id].value + ' · ' + esc(list[id].name) + '</option>';
+        }).join('');
+    });
+  }
+  function paintFight(ev, trial) {
+    var key = state.fight || String(Math.min(34, maxTierForLevel(level())));
+    $('[data-bl="fight"]', root).value = key;
+    ['a', 'b'].forEach(function (k) {
+      var me = fighter(trial && trial.side === k ? trial.build : state[k], ev[k].totals, level()), top = 34, host = $('.bl-odds .is-' + k, root);
+      while (top && winChance(me, FIGHTS[top]) < .7) top--;
+      $('b', host).textContent = percent(winChance(me, FIGHTS[key]));
+      $('small', host).innerHTML = 'ATK ' + me.atk + ' · DEF ' + me.def + ' · HP ' + me.hp + '<br>' +
+        (top ? 'Wins 70% or more up to zone ' + top : 'Under 70% in every zone');
+    });
+  }
+  function percent(p) { return p > 0 && p < .01 ? 'under 1%' : p < 1 && p > .99 ? 'over 99%' : Math.round(p * 100) + '%'; }
+  function paintTarget(totals) {
+    $$('.bl-want', root).forEach(function (el) {
+      var k = el.dataset.want, w = state.want[k], short = w.min - shown(totals[k]);
+      $('[data-bl-min]', el).value = w.min || '';
+      $('[data-bl-weight]', el).value = w.w;
+      $('output', el).textContent = w.w || 'off';
+      $('small', el).textContent = !w.min ? '' : short > 0 ? 'Build B is ' + short + ' short' : 'Build B has ' + shown(totals[k]);
+      el.classList.toggle('is-short', !!w.min && short > 0);
+    });
   }
 
   function paintSources() {
@@ -357,7 +705,7 @@
     var gains = [], losses = [];
     STATS.forEach(function (s) {
       var x = shown(a[s[0]]), y = shown(b[s[0]]), d = y - x;
-      if (d) (d > 0 ? gains : losses).push({ w: Math.abs(d) / Math.max(Math.abs(x), Math.abs(y)), t: '<b>' + Math.abs(d).toLocaleString() + s[2] + '</b> ' + s[1] });
+      if (d) (d > 0 ? gains : losses).push({ w: Math.abs(d) / Math.max(Math.abs(x), Math.abs(y)), t: '<b>' + Math.abs(d).toLocaleString() + s[2] + '</b> ' + s[1].replace(/^% /, '') });
     });
     function top(list) {
       return list.sort(function (p, q) { return q.w - p.w; }).slice(0, 2).map(function (l) { return l.t; }).join(' and ');
@@ -394,6 +742,8 @@
         return '<span class="bl-set"><b>' + esc(s.label) + '</b> ' + esc((s.bonus && s.bonus.label) || '') + '</span>';
       }).join('') || '<span class="bl-set is-none">No set bonus</span>';
     });
+    paintFight(ev, trial);
+    paintTarget(B);
     var raid = window.iwRaidGuide;
     $('.bl-bosses', root).innerHTML = raid.order.map(function (key) {
       var g = raid.guides[key], need = raid.gearResist(g).wardUp, lvl = level() >= g.combat;
@@ -411,6 +761,8 @@
   function paint() {
     $('[data-bl="level"]', root).value = level();
     $('[data-bl="live"]', root).checked = state.live;
+    $('[data-bl="mods"]', root).checked = state.mods;
+    $('.bl-target [data-bl="plus"]', root).value = state.plus;
     $('[data-bl-do="undo"]', root).disabled = !undo.length;
     paintSources();
     paintSide('a'); paintSide('b');
@@ -420,7 +772,7 @@
 
   // ── The armoury: a shelf of gear along the foot of the screen ─────
   function withPiece(build, slot, row) {
-    var b = { name: build.name, slots: Object.assign({}, build.slots) };
+    var b = Object.assign({}, build, { slots: Object.assign({}, build.slots) });
     if (!row) { delete b.slots[slot]; return b; }
     // Sockets the old piece had keep their gems; new ones take the build's own
     // gem, so passing through a piece with no sockets loses nothing.
@@ -428,6 +780,7 @@
     SLOT_ORDER.forEach(function (k) { if (b.slots[k]) b.slots[k].g.forEach(function (g) { gem = gem || g; }); });
     var e = newEntry(row, slot, gem);
     if (old) e.g = e.g.map(function (g, i) { return i < old.g.length ? old.g[i] : g; });
+    if (old && old.m) e.m = old.m;
     b.slots[slot] = e;
     return b;
   }
@@ -435,17 +788,20 @@
     return / \(edited\)$/.test(build.name) ? build.name : build.name.slice(0, 31) + ' (edited)';
   }
 
-  /** One card per item family, at the highest upgrade up to "+N". */
-  function shelf() {
-    var q = $('[data-bl="q"]', sheet).value.trim().toLowerCase(), fam = {}, lv = level();
-    (items().bySlot[open.slot] || []).forEach(function (r) {
+  /** One row per item family, at the highest upgrade up to "+N". */
+  function families(slot, maxPlus, test) {
+    var fam = {};
+    (items().bySlot[slot] || []).forEach(function (r) {
       var m = /\+(\d)$/.exec(r.name), plus = m ? Number(m[1]) : 0, base = r.name.replace(/\+\d$/, '');
-      if (plus > state.plus || (q && r.name.toLowerCase().indexOf(q) < 0)) return;
-      if (state.wear ? !wearable(r, lv) : !iwRaidItemReleased(r)) return;
-      if (!fam[base] || plus > fam[base].plus) fam[base] = { row: r, plus: plus };
+      if (plus <= maxPlus && test(r) && (!fam[base] || plus > fam[base].plus)) fam[base] = { row: r, plus: plus };
     });
-    var k = state.stat;
-    return Object.keys(fam).map(function (b) { var r = fam[b].row, s = itemStats(r); return { row: r, v: s[k], c: s.atk + s.def }; })
+    return Object.keys(fam).map(function (b) { return fam[b].row; });
+  }
+  function shelf() {
+    var q = $('[data-bl="q"]', sheet).value.trim().toLowerCase(), k = state.stat, lv = level();
+    return families(open.slot, state.plus, function (r) {
+      return (!q || r.name.toLowerCase().indexOf(q) >= 0) && (state.wear ? wearable(r, lv) : iwRaidItemReleased(r));
+    }).map(function (r) { var s = itemStats(r); return { row: r, v: s[k], c: s.atk + s.def }; })
       .sort(function (a, b) { return b.v - a.v || b.c - a.c || (b.row.tier || 0) - (a.row.tier || 0); });
   }
 
@@ -461,7 +817,7 @@
       '<p class="bl-sheet-verdict"></p>' +
       '<div class="bl-filters"><input type="search" data-bl="q" placeholder="Find a piece" aria-label="Find a piece">' +
         '<label>Sort by <select data-bl="stat">' + STATS.map(function (s) { return '<option value="' + s[0] + '">' + s[1] + '</option>'; }).join('') + '</select></label>' +
-        '<label>Upgrades <select data-bl="plus">' + [0, 1, 2, 3, 4].map(function (n) { return '<option value="' + n + '">up to +' + n + '</option>'; }).join('') + '</select></label>' +
+        '<label>Upgrades <select data-bl="plus">' + PLUS_OPTIONS + '</select></label>' +
         '<label class="bl-check"><input type="checkbox" data-bl="wear"> Only what I can wear</label></div>' +
       '<div class="bl-shelf"></div>';
     document.body.appendChild(sheet);   // body, so no animated ancestor can trap it
@@ -507,6 +863,14 @@
           return '<option value="' + t + '"' + (Number(t) === e.g[i] ? ' selected' : '') + '>' + gemText(t) + ' · ' + esc(cutGemName(t)) + '</option>';
         }).join('') + '</select>';
     if (n) gems += '<button type="button" data-bl-do="gem-all" title="Put the first gem in every socket of this build">Use in every socket</button>';
+    var mods = e && e.id ? modsFor(open.slot) : [];
+    if (mods.length) gems += '<select data-bl-mod aria-label="Enchant or plate"><option value="">' + (e.x ? 'As imported' : 'No enchant or plate') + '</option>' +
+      [['e', 'Enchants'], ['p', 'Reinforcement plates']].map(function (g) {
+        var rows = mods.filter(function (m) { return m.k[0] === g[0]; });
+        return rows.length ? '<optgroup label="' + g[1] + '">' + rows.map(function (m) {
+          return '<option value="' + m.k + '"' + (m.k === e.m ? ' selected' : '') + '>+' + m.value + STAT_UNIT[m.stat] + ' ' + STAT_LABEL[m.stat] + ' · ' + TIER_NAMES[m.tier] + '</option>';
+        }).join('') + '</optgroup>' : '';
+      }).join('') + '</select>';
     $('.bl-gems', sheet).innerHTML = gems;
     $('[data-bl="stat"]', sheet).value = state.stat;
     $('[data-bl="plus"]', sheet).value = state.plus;
@@ -590,6 +954,14 @@
     },
     swap: function () { commit(function () { var t = state.a; state.a = state.b; state.b = t; }); paint(); },
     copy: function () { commit(function () { state.b = clean(state.a); }); paint(); },
+    fresh: function () { commit(function () { state.b = empty('New build'); }); paint(); },
+    target: function () {
+      var r = optimise(state.want, level(), state.plus, state.mods, state.b.pot);
+      commit(function () { state.b = r.build; });
+      paint();
+      toast(r.short.length ? 'No gear reaches every minimum at this level. This is the closest found.' : 'Build B updated. Undo brings the old one back.');
+    },
+    'reset-target': function () { state.want = cleanWant(); save(); paint(); },
     dice: function () {
       commit(function () { state.b = diceBuild(level()); });
       paint();
@@ -657,8 +1029,28 @@
       commit(function () { state[open.side].slots[open.slot].g[Number(el.dataset.blGem)] = Number(el.value); state[open.side].name = edited(state[open.side]); });
       return paint();
     }
-    if (k === 'level') state.level = Math.min(200, Math.max(1, parseInt(el.value, 10) || 1));
-    else if (k === 'live' || k === 'wear') state[k] = el.checked;
+    if (el.dataset.blMod !== undefined) {
+      commit(function () {
+        var e = Object.assign({}, state[open.side].slots[open.slot]);
+        if (el.value) e.m = el.value; else delete e.m;
+        state[open.side].slots[open.slot] = e;
+        state[open.side].name = edited(state[open.side]);
+      });
+      return paint();
+    }
+    if (el.dataset.blPot) {
+      commit(function () {
+        var b = state[el.dataset.blPot];
+        b.pot = Object.assign({}, b.pot);
+        if (el.value) b.pot[el.dataset.stat] = el.value; else delete b.pot[el.dataset.stat];
+      });
+      return paint();
+    }
+    if (el.dataset.blMin) state.want[el.dataset.blMin].min = Math.min(9999, Math.max(0, parseInt(el.value, 10) || 0));
+    else if (el.dataset.blWeight) state.want[el.dataset.blWeight].w = Number(el.value);
+    else if (k === 'level') state.level = Math.min(200, Math.max(1, parseInt(el.value, 10) || 1));
+    else if (k === 'live' || k === 'wear' || k === 'mods') state[k] = el.checked;
+    else if (k === 'fight') state.fight = el.value;
     else if (k === 'plus') state.plus = Number(el.value);
     else if (k === 'stat') state.stat = el.value;
     else return;
@@ -683,6 +1075,9 @@
       skeleton();
       root.addEventListener('click', onClick);
       root.addEventListener('change', onChange);
+      root.addEventListener('input', function (e) {
+        if (e.target.dataset.blWeight) $('output', e.target.parentNode).textContent = Number(e.target.value) || 'off';
+      });
     }
     paint();
   }
@@ -710,7 +1105,7 @@
 
   window.iwBuildLabEnter = enter;
   window.iwBuildLabLeave = function () { closeSheet(); };
-  window.iwBuildLab = { evaluate: evaluate, worn: wornBuild, goal: goalBuild, clean: clean, encode: encode, decode: decode, tryItem: tryItem, level: function () { return level(); } };
+  window.iwBuildLab = { evaluate: evaluate, worn: wornBuild, goal: goalBuild, clean: clean, winChance: winChance, fights: FIGHTS, optimise: optimise, encode: encode, decode: decode, tryItem: tryItem, level: function () { return level(); } };
 
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && open && !$('.qs[open]')) closeSheet(true);
@@ -735,6 +1130,7 @@
       return { icon: $('.tab-icon', b).textContent.trim(), name: $('.tab-label', b).textContent.trim(), note: 'Tool', go: function () { switchTab(b.dataset.tab); } };
     }).concat(
       { icon: '⚙️', name: 'Settings', note: 'Tool', go: function () { switchTab('settings'); } },
+      window.iwWorldZones || [],
       { icon: '⬇️', name: 'Import my character', note: 'Start', go: function () { switchTab('home'); window.iwFocusImport(); } },
       window.iwRaidGuide.order.map(function (k) {
         var g = window.iwRaidGuide.guides[k];
@@ -856,6 +1252,43 @@
       var swapped = withPiece(best, 'weapon', bare);
       ok('socketless piece holds no gem', !!bare && swapped.slots.weapon.g.length === 0);
       ok('gem returns with the socket', withPiece(swapped, 'weapon', weapon).slots.weapon.g[0] === best.slots.helmet.g[0]);
+      // 6. Chosen enchants, plates and potions: counted once, shared, checked.
+      var atk0 = evaluate(best, false).totals.atk, def0 = evaluate(best, false).totals.def, dressed = clean(best);
+      dressed.slots.weapon.m = 'e12'; dressed.slots.chest.m = 'p9'; dressed.pot = { atk: 'iron_atk_potion_super', def: 'iron_atk_potion_super' };
+      dressed = clean(dressed);
+      ok('an ATK potion is refused in the DEF slot', dressed.pot && dressed.pot.atk && !dressed.pot.def);
+      var on = evaluate(dressed, false).totals;
+      ok('enchant +12 and potion +4 ATK (' + (on.atk - atk0) + ')', Math.abs(on.atk - atk0 - 16) < 1e-6);
+      ok('plate +9 DEF (' + (on.def - def0) + ')', Math.abs(on.def - def0 - 9) < 1e-6);
+      same('share link keeps enchants, plates and potions', evaluate(decode(encode(dressed)), false).totals, on);
+      dressed.slots.chest.m = 'e9'; dressed.slots.weapon.m = 'e99';
+      var refused = clean(dressed);
+      ok('an enchant the slot cannot take is dropped', !refused.slots.chest.m && !refused.slots.weapon.m);
+      var live = evaluate(worn, true).totals.gather, redone = clean(worn);
+      redone.slots.boots.m = 'e3';
+      ok('a chosen enchant replaces the imported one', Math.abs(evaluate(redone, true).totals.gather - live + 6) < 1e-6);
+      // 7. Win chance. Pinned to the game client's own function, 400,000 rolls
+      //    a row (2026-12-31): [fight, atk, def, hp, weapon, resist, chance].
+      //    The last row turns on who strikes first.
+      [['5', 33, 24, 174, 7, 0, .9573], ['5', 28, 20, 174, 7, 0, .7896], ['10', 92, 79, 314, 18, 0, .8336], ['14', 134, 125, 426, 30, 0, .1832],
+        ['18s', 243, 251, 538, 46, 30, .5228], ['18s', 243, 251, 538, 46, 10, .0593], ['24s', 483, 565, 699, 88, 75, .3705],
+        ['5', 60, 5, 60, 12, 0, .3747]].forEach(function (r) {
+        var p = winChance({ atk: r[1], def: r[2], hp: r[3], weapon: r[4], fire: r[5], frost: r[5], lightning: r[5] }, FIGHTS[r[0]]);
+        ok('zone ' + r[0] + ' win chance ' + p.toFixed(4) + ', the game gives ' + r[6], Math.abs(p - r[6]) < .004);
+      });
+      ok('34 zones and 17 special enemies', Object.keys(FIGHTS).length === 51 && FIGHTS['34s'].need === 120 && FIGHTS['34s'].el === 'frost');
+      // 8. Targets: minimums hold, an impossible one is reported, and pure
+      //    Attack is at least as good as the Gear tab's Attack loadout.
+      function hit(b) { return fighter(b, evaluate(b, false).totals, 62).atk; }
+      var wish = cleanWant(), pure = optimise(wish, 62, 4, false).build;
+      ok('target Attack ' + hit(pure) + ' reaches the goal build\'s ' + hit(best), hit(pure) >= hit(best));
+      wish.frost.min = 60;
+      var safe = optimise(wish, 62, 4, false);
+      ok('60 Frost Resist held', !safe.short.length && shown(evaluate(safe.build, false).totals.frost) >= 60 && evaluate(pure, false).totals.frost < 60);
+      ok('a minimum costs Attack, never adds it', hit(safe.build) <= hit(pure) && hit(safe.build) > hit(pure) * .6);
+      wish.frost.min = 9999;
+      ok('an impossible minimum is reported', optimise(wish, 62, 4, false).short.join() === 'frost');
+      ok('hostile targets are cleaned', cleanWant({ atk: { min: -5, w: 99 }, def: { min: 'x' } }).atk.w === 10 && cleanWant({ atk: { min: -5 } }).atk.min === 0);
       ok('goal is restored', IW_GEAR_GOAL === goal);
       ok('the live gem became a lab gem', worn.slots.chest.g[0] === 11);
       ok('tab and hook exist', !!$('#tab-build-lab #bl-root') && $$('[data-tab="build-lab"]').length === 2);
