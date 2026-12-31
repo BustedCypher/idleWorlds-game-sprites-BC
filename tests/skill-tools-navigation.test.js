@@ -13,7 +13,7 @@ function section(id) {
 }
 
 test('desktop and mobile expose a Skill Tools group', () => {
-  assert.equal((html.match(/class="tab-btn skill-tools-toggle"/g)||[]).length,2);
+  assert.equal((html.match(/class="tab-btn skill-tools-toggle"/g)||[]).length,3);
   assert.match(html,/aria-label="Skill Tools"/);
   for (const id of ['skill-tools-desktop','skill-tools-mobile']) {
     const group=section(id);
@@ -29,8 +29,17 @@ test('Work Order remains a standalone desktop and mobile tool', () => {
   assert.equal((html.match(/class="tab-btn" data-tab="work-order"/g)||[]).length,2);
 });
 
-test('tab switching marks only Construction, Jewelry, Housing Planner and Belt Planner as Skill Tools', () => {
-  assert.match(html,/const isSkillTool = name === 'construction-village' \|\| name === 'jewelry' \|\| name === 'housing-planner' \|\| name === 'belt-planner';/);
-  assert.match(html,/querySelectorAll\('\.skill-tools-toggle'\)/);
+test('the rail follows the agreed order, with Gear as a dropdown', () => {
+  const rail=html.slice(html.indexOf('class="tab-bar"'),html.indexOf('class="botnav"'));
+  const order=[...rail.matchAll(/data-tab="([^"]+)" role="tab"|id="((?:skill|gear)-tools-desktop)"/g)].map(m=>m[1]||m[2]);
+  assert.deepEqual(order,['home','progress','atlas','calculator','planner',
+    'skill-tools-desktop','construction-village','jewelry','housing-planner','belt-planner',
+    'gear-tools-desktop','gear-new','build-lab','work-order','raids','database']);
+  assert.match(rail,/>Leveling Planner</);
+});
+
+test('a dropdown is marked by the tool it holds, not by a list of names', () => {
+  assert.match(html,/group\.querySelector\('\.skill-tool-child\.active'\)/);
+  assert.doesNotMatch(html,/const isSkillTool/);
   assert.doesNotMatch(html,/const isCommunityTool/);
 });

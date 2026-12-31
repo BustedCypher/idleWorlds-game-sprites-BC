@@ -10681,8 +10681,8 @@
     .sb-chip.sb-pop,.sb-chip.sb-pop .sb-glyph{animation:none}.sb-chip.sb-pop::after{display:none}}
 </style>
 
-<link data-iw-sheet="shared" rel="stylesheet" href="./assets/toolkit-ui.css?v=9.0.5">
-<link data-iw-sheet="shared" rel="stylesheet" href="./assets/world.css?v=9.0.2">
+<link data-iw-sheet="shared" rel="stylesheet" href="./assets/toolkit-ui.css?v=9.0.6">
+<link data-iw-sheet="shared" rel="stylesheet" href="./assets/world.css?v=9.0.3">
 <script>
 /* ── Skin switch — pre-paint. ─────────────────────────────────────────
    <html data-skin="ashen"> selects the Ashen Iron native UI; absent means
@@ -10795,27 +10795,18 @@
       <span data-ui=tab-icon class="tab-icon" aria-hidden="true">📈</span>
       <span data-ui=tab-label class="tab-label">Progress</span>
     </button>
+    <button class="tab-btn" data-tab="atlas" role="tab" aria-selected="false" aria-controls="tab-atlas" onclick="switchTab(&#39;atlas&#39;)">
+      <span data-ui=tab-icon class="tab-icon" aria-hidden="true">🗺️</span>
+      <span data-ui=tab-label class="tab-label">World Atlas</span>
+    </button>
     <button class="tab-btn" data-tab="calculator" role="tab" aria-selected="false" aria-controls="tab-calculator" onclick="switchTab(&#39;calculator&#39;)">
       <span data-ui=tab-icon class="tab-icon" aria-hidden="true">🧮</span>
       <span data-ui=tab-label class="tab-label">Calculator</span>
     </button>
     <button class="tab-btn" data-tab="planner" role="tab" aria-selected="false" aria-controls="tab-planner" onclick="switchTab(&#39;planner&#39;)">
       <span data-ui=tab-icon class="tab-icon" aria-hidden="true">⚡</span>
-      <span data-ui=tab-label class="tab-label">Planner</span>
+      <span data-ui=tab-label class="tab-label">Leveling Planner</span>
       <span data-ui=badge-planner class="tab-badge" id="badge-planner"></span>
-    </button>
-    <button class="tab-btn" data-tab="gear-new" role="tab" aria-selected="false" aria-controls="tab-gear-new" onclick="switchTab(&#39;gear-new&#39;)">
-      <span data-ui=tab-icon class="tab-icon" aria-hidden="true">🗡️</span>
-      <span data-ui=tab-label class="tab-label">Gear</span>
-      <span data-ui=badge-gear class="tab-badge tab-badge--orange" id="badge-gear"></span>
-    </button>
-    <button class="tab-btn" data-tab="build-lab" role="tab" aria-selected="false" aria-controls="tab-build-lab" onclick="switchTab(&#39;build-lab&#39;)">
-      <span data-ui=tab-icon class="tab-icon" aria-hidden="true">⚔️</span>
-      <span data-ui=tab-label class="tab-label">Build Lab</span>
-    </button>
-    <button class="tab-btn" data-tab="work-order" role="tab" aria-selected="false" aria-controls="tab-work-order" onclick="switchTab(&#39;work-order&#39;)">
-      <span data-ui=tab-icon class="tab-icon" aria-hidden="true">📜</span>
-      <span data-ui=tab-label class="tab-label">Work Orders</span>
     </button>
     <div data-ui=skill-tools-nav class="skill-tools-nav" data-skill-nav="desktop">
       <button type="button" class="tab-btn skill-tools-toggle" aria-expanded="false" aria-haspopup="true" aria-controls="skill-tools-desktop" aria-label="Skill Tools" onclick="toggleSkillTools(event)">
@@ -10830,7 +10821,7 @@
         </button>
         <button class="tab-btn skill-tool-child" data-tab="jewelry" role="tab" aria-selected="false" aria-controls="tab-jewelry" onclick="switchTab(&#39;jewelry&#39;)">
           <span data-ui=tab-icon class="tab-icon" aria-hidden="true">💎</span>
-          <span data-ui=tab-label class="tab-label">Jewelry Calculator</span>
+          <span data-ui=tab-label class="tab-label">Jewelry Calc</span>
         </button>
         <button class="tab-btn skill-tool-child" data-tab="housing-planner" role="tab" aria-selected="false" aria-controls="tab-housing-planner" onclick="switchTab(&#39;housing-planner&#39;)">
           <span data-ui=tab-icon class="tab-icon" aria-hidden="true">🏰</span>
@@ -10842,13 +10833,31 @@
         </button>
       </div>
     </div>
+    <div data-ui=skill-tools-nav class="skill-tools-nav" data-skill-nav="desktop">
+      <button type="button" class="tab-btn skill-tools-toggle" data-group="gear" aria-expanded="false" aria-haspopup="true" aria-controls="gear-tools-desktop" onclick="toggleSkillTools(event)">
+        <span data-ui=tab-icon class="tab-icon" aria-hidden="true">🗡️</span>
+        <span data-ui=tab-label class="tab-label">Gear</span>
+        <span data-ui=skill-chevron class="skill-chevron" aria-hidden="true">▾</span>
+      </button>
+      <div class="skill-tools-menu" id="gear-tools-desktop">
+        <button class="tab-btn skill-tool-child" data-tab="gear-new" role="tab" aria-selected="false" aria-controls="tab-gear-new" onclick="switchTab(&#39;gear-new&#39;)">
+          <span data-ui=tab-icon class="tab-icon" aria-hidden="true">🗡️</span>
+          <span data-ui=tab-label class="tab-label">Gear Tool</span>
+          <span data-ui=badge-gear class="tab-badge tab-badge--orange" id="badge-gear"></span>
+        </button>
+        <button class="tab-btn skill-tool-child" data-tab="build-lab" role="tab" aria-selected="false" aria-controls="tab-build-lab" onclick="switchTab(&#39;build-lab&#39;)">
+          <span data-ui=tab-icon class="tab-icon" aria-hidden="true">⚔️</span>
+          <span data-ui=tab-label class="tab-label">Build Lab</span>
+        </button>
+      </div>
+    </div>
+    <button class="tab-btn" data-tab="work-order" role="tab" aria-selected="false" aria-controls="tab-work-order" onclick="switchTab(&#39;work-order&#39;)">
+      <span data-ui=tab-icon class="tab-icon" aria-hidden="true">📜</span>
+      <span data-ui=tab-label class="tab-label">Work Orders</span>
+    </button>
     <button class="tab-btn" data-tab="raids" role="tab" aria-selected="false" aria-controls="tab-raids" onclick="switchTab(&#39;raids&#39;)">
       <span data-ui=tab-icon class="tab-icon" aria-hidden="true">🐉</span>
       <span data-ui=tab-label class="tab-label">Raids</span>
-    </button>
-    <button class="tab-btn" data-tab="atlas" role="tab" aria-selected="false" aria-controls="tab-atlas" onclick="switchTab(&#39;atlas&#39;)">
-      <span data-ui=tab-icon class="tab-icon" aria-hidden="true">🗺️</span>
-      <span data-ui=tab-label class="tab-label">World Atlas</span>
     </button>
     <button class="tab-btn" data-tab="database" role="tab" aria-selected="false" aria-controls="tab-database" onclick="switchTab(&#39;database&#39;)">
       <span data-ui=tab-icon class="tab-icon" aria-hidden="true">📦</span>
@@ -13863,7 +13872,7 @@
     </button>
     <button class="tab-btn" data-tab="planner" role="tab" aria-selected="false" aria-controls="tab-planner" onclick="switchTab(&#39;planner&#39;)">
       <span data-ui=tab-icon class="tab-icon" aria-hidden="true">⚡</span>
-      <span data-ui=tab-label class="tab-label">Planner</span>
+      <span data-ui=tab-label class="tab-label" title="Leveling Planner">Leveling</span>
       <span data-ui=tab-badge class="tab-badge" data-badge="badge-planner"></span>
     </button>
     <button class="tab-btn" data-tab="gear-new" role="tab" aria-selected="false" aria-controls="tab-gear-new" onclick="switchTab(&#39;gear-new&#39;)">
@@ -13876,7 +13885,7 @@
       <span data-ui=tab-label class="tab-label">Orders</span>
     </button>
     <div data-ui=skill-tools-nav class="skill-tools-nav" data-skill-nav="mobile">
-      <button type="button" class="tab-btn skill-tools-toggle" aria-expanded="false" aria-haspopup="true" aria-controls="skill-tools-mobile" aria-label="Skill Tools" onclick="toggleSkillTools(event)">
+      <button type="button" class="tab-btn skill-tools-toggle" aria-expanded="false" aria-haspopup="true" aria-controls="skill-tools-mobile" aria-label="More tools" onclick="toggleSkillTools(event)">
         <span data-ui=tab-icon class="tab-icon" aria-hidden="true">🧰</span>
         <span data-ui=tab-label class="tab-label">More</span>
         <span data-ui=skill-chevron class="skill-chevron" aria-hidden="true">▾</span>
@@ -13890,17 +13899,13 @@
           <span data-ui=tab-icon class="tab-icon" aria-hidden="true">🗺️</span>
           <span data-ui=tab-label class="tab-label">World Atlas</span>
         </button>
-        <button class="tab-btn skill-tool-child" data-tab="build-lab" role="tab" aria-selected="false" aria-controls="tab-build-lab" onclick="switchTab(&#39;build-lab&#39;)">
-          <span data-ui=tab-icon class="tab-icon" aria-hidden="true">⚔️</span>
-          <span data-ui=tab-label class="tab-label">Build Lab</span>
-        </button>
         <button class="tab-btn skill-tool-child" data-tab="construction-village" role="tab" aria-selected="false" aria-controls="tab-construction-village" onclick="switchTab(&#39;construction-village&#39;)">
           <span data-ui=tab-icon class="tab-icon" aria-hidden="true">🏘️</span>
           <span data-ui=tab-label class="tab-label">Construction Planner</span>
         </button>
         <button class="tab-btn skill-tool-child" data-tab="jewelry" role="tab" aria-selected="false" aria-controls="tab-jewelry" onclick="switchTab(&#39;jewelry&#39;)">
           <span data-ui=tab-icon class="tab-icon" aria-hidden="true">💎</span>
-          <span data-ui=tab-label class="tab-label">Jewelry Calculator</span>
+          <span data-ui=tab-label class="tab-label">Jewelry Calc</span>
         </button>
         <button class="tab-btn skill-tool-child" data-tab="housing-planner" role="tab" aria-selected="false" aria-controls="tab-housing-planner" onclick="switchTab(&#39;housing-planner&#39;)">
           <span data-ui=tab-icon class="tab-icon" aria-hidden="true">🏰</span>
@@ -13909,6 +13914,10 @@
         <button class="tab-btn skill-tool-child" data-tab="belt-planner" role="tab" aria-selected="false" aria-controls="tab-belt-planner" onclick="switchTab(&#39;belt-planner&#39;)">
           <span data-ui=tab-icon class="tab-icon" aria-hidden="true">🧵</span>
           <span data-ui=tab-label class="tab-label">Belt Planner</span>
+        </button>
+        <button class="tab-btn skill-tool-child" data-tab="build-lab" role="tab" aria-selected="false" aria-controls="tab-build-lab" onclick="switchTab(&#39;build-lab&#39;)">
+          <span data-ui=tab-icon class="tab-icon" aria-hidden="true">⚔️</span>
+          <span data-ui=tab-label class="tab-label">Build Lab</span>
         </button>
       </div>
     </div>
@@ -32895,12 +32904,13 @@ syncDailyBoostFromWiki();
  *  - Gear tab: syncs the combat-level-gear input from appState.
  *  - Clears badge dots when a tab is visited.
  */
+function iwSetNavGroupOpen(group, open) {
+  group.classList.toggle('open', !!open);
+  group.querySelector('.skill-tools-toggle').setAttribute('aria-expanded', open ? 'true' : 'false');
+}
 function iwSetSkillToolsOpen(open, scope) {
   document.querySelectorAll('.skill-tools-nav').forEach(group => {
-    if (scope && group.dataset.skillNav !== scope) return;
-    group.classList.toggle('open', !!open);
-    const toggle = group.querySelector('.skill-tools-toggle');
-    if (toggle) toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (!scope || group.dataset.skillNav === scope) iwSetNavGroupOpen(group, open);
   });
 }
 
@@ -32910,9 +32920,7 @@ function toggleSkillTools(event) {
     event.stopPropagation();
   }
   const group = event && event.currentTarget ? event.currentTarget.closest('.skill-tools-nav') : null;
-  const open = !(group && group.classList.contains('open'));
-  const scope = group ? group.dataset.skillNav : null;
-  iwSetSkillToolsOpen(open, scope);
+  if (group) iwSetNavGroupOpen(group, !group.classList.contains('open'));
 }
 window.toggleSkillTools = toggleSkillTools;
 
@@ -32927,7 +32935,7 @@ document.addEventListener('keydown', function(event) {
 function switchTab(name) {
   if (name === 'gear') name = 'gear-new';
 
-  // Update real tab buttons. The Skill Tools parent is an expandable
+  // Update real tab buttons. A dropdown (Skill Tools, Gear) is an expandable
   // navigation control, not a content pane, so it has no data-tab contract.
   document.querySelectorAll('.tab-btn[data-tab]').forEach(btn => {
     const isActive = btn.dataset.tab === name;
@@ -32935,18 +32943,14 @@ function switchTab(name) {
     btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
   });
 
-  const isSkillTool = name === 'construction-village' || name === 'jewelry' || name === 'housing-planner' || name === 'belt-planner';
-  document.querySelectorAll('.skill-tools-toggle').forEach(btn => {
-    btn.classList.toggle('active', isSkillTool);
+  // A dropdown is lit when it holds the open tool. The rail also opens it, so
+  // the tool stays in view; the phone popover closes so it never covers results.
+  document.querySelectorAll('.skill-tools-nav').forEach(group => {
+    const holds = !!group.querySelector('.skill-tool-child.active');
+    group.querySelector('.skill-tools-toggle').classList.toggle('active', holds);
+    if (holds && group.dataset.skillNav === 'desktop') iwSetNavGroupOpen(group, true);
   });
-  if (isSkillTool) {
-    // Keep the desktop group visibly expanded around the active child, but
-    // close the mobile popover after selection so it never covers results.
-    iwSetSkillToolsOpen(true, 'desktop');
-    iwSetSkillToolsOpen(false, 'mobile');
-  } else {
-    iwSetSkillToolsOpen(false, 'mobile');
-  }
+  iwSetSkillToolsOpen(false, 'mobile');
 
   // Update panes
   document.querySelectorAll('.tab-pane').forEach(pane => {
@@ -35075,11 +35079,11 @@ function syncCombatLevel(val) {
       apply: function () { /* read at show time by iwTipSuppressed */ } },
 
     { key: 'tipOffPlanner', type: 'toggle', def: false, label: 'Disable tooltips in Planner',
-      help: 'Turns off item hover cards on the Planner tab only.',
+      help: 'Turns off item hover cards on the Leveling Planner only.',
       apply: function () { /* read at show time by iwTipSuppressed */ } },
 
     { key: 'tipOffGear', type: 'toggle', def: false, label: 'Disable tooltips in Gear',
-      help: 'Turns off item hover cards on the Gear tab only, including the equipment tiles.',
+      help: 'Turns off item hover cards on the Gear Tool only, including the equipment tiles.',
       apply: function () { /* read at show time by iwTipSuppressed */ } },
 
     { key: 'tipOffLookup', type: 'toggle', def: false, label: 'Disable tooltips in Item Lookup',
@@ -35120,7 +35124,7 @@ function syncCombatLevel(val) {
       apply: function (v) { if (v) forceCheck('boss-active', true); } },
 
     { key: 'alwaysGloves', type: 'toggle', def: false, label: 'Default manual skill bonus +4',
-      help: 'Legacy Skill Gloves preference. With no imported equipment, starts the Planner manual equipment bonus at +4. Imported gear is always calculated automatically and overrides this manual value.',
+      help: 'Legacy Skill Gloves preference. With no imported equipment, starts the Leveling Planner manual equipment bonus at +4. Imported gear is always calculated automatically and overrides this manual value.',
       apply: function (v) { if (v) setValue('plan-skill-bonus', '4'); } },
 
     { key: 'alwaysServer', type: 'toggle', def: false, label: 'Always include server bonus',
@@ -35148,7 +35152,7 @@ function syncCombatLevel(val) {
 
     { key: 'defaultEnchant', type: 'seg', def: '', label: 'Default upgrade level',
       options: [['', 'Off'], ['0', '+0'], ['1', '+1'], ['2', '+2'], ['3', '+3'], ['4', '+4']],
-      help: 'Which Upgrade Orb level the Gear tab opens on. The saved key is retained for backwards compatibility.',
+      help: 'Which Upgrade Orb level the Gear Tool opens on. The saved key is retained for backwards compatibility.',
       apply: function (v) {
         if (v === '' || typeof window.setGearEnchantLevel !== 'function') return;
         try { window.setGearEnchantLevel(parseInt(v, 10)); } catch (e) {}

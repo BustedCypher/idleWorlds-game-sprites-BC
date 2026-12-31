@@ -65,7 +65,7 @@ contains it — the rest of the page keeps working, so a broken block looks like
 
 ## Self-checks — use them
 
-Thirty-six regression suites ship inside the file and are the safety net for
+Forty-four regression suites ship inside the file and are the safety net for
 every change. Run them from **Settings → Developer → Run engine self-checks**,
 or from the console:
 
@@ -95,7 +95,54 @@ Suites: `iwAugust2026RegressionSelfCheck` (A) · `iwItemDataBridgeSelfCheck` (B)
 `iwWardedShieldSelfCheck` (T) · `iwLateOctoberItemsSelfCheck` (U) ·
 `iwRaidGuideSelfCheck` (V) · `iwLevelPaidGatheringSelfCheck` (W) ·
 `iwNovember2026ItemsSelfCheck` (X) · `iwGuildHallXpSelfCheck` (Y) · `iwServerGatherBoostSelfCheck` (Z) · `iwSmithedSocketsSelfCheck` (AA) · `iwProfileXpBonusesSelfCheck` (AB) ·
-`iwGemDropChanceSelfCheck` (AC) · `iwBeltPlannerSelfCheck` (AD) · `iwDecember2026PatchSelfCheck` (AE).
+`iwGemDropChanceSelfCheck` (AC) · `iwBeltPlannerSelfCheck` (AD) · `iwDecember2026PatchSelfCheck` (AE) ·
+`iwDecember31PatchSelfCheck` (AF) · `iwBuildLabSelfCheck` (AG) · `iwWorldSelfCheck` (AH).
+
+Suite AH covers the world edition (v9.0; `assets/world.js` + `world.css`): the
+scenery, the Start dashboard, Progress and the World Atlas. Rules it depends on:
+- **One tint.** `world.js` sets `--w-rgb` (a bare `r g b` triple) on `<html>`
+  from the page's scene, and the `--ash-*` tokens derive from it. Colour new
+  Ashen UI with those tokens, never a fixed gold. Scenes per tab are `SCENES`,
+  per raid boss `BOSSES`; a new tab or raid needs an entry or the suite fails.
+- **Atlas data is parsed from items.json's source lines** (`readSource`), not
+  written by hand. The suite requires every zone line to be read, so a feed
+  wording change fails it.
+- **Progress records only real imports.** It reads the saved `iw_state_v2`
+  profile, not `window.IWProfile`, so fixtures and the sample character never
+  become snapshots. XP is stored as a total, not the XP inside a level.
+- The scenes are built by `python tools/build_zone_scenes.py` from
+  `assets/zone-headers/` (not deployed) into `assets/scenes/` (deployed).
+- After a change to either file, bump its `?v=` in `index.html`.
+- Text placed straight on a scene, outside a panel, needs the shadow rule in
+  `world.css` ("Text that sits straight on the scene").
+
+Suite AG covers the Build Lab (v8.2; `assets/toolkit-ui.js`): two builds side
+by side. Stats, sets, sockets and "best" builds all come from the engine, and
+the suite pins that the lab's total for the worn gear equals
+`iwReadEquippedSet()`'s. The one game rule the file owns is the zone fight.
+Rules it depends on:
+- **Win chance** (`winChance`, `FIGHTS`) is the game client's own "% win rate"
+  estimate, summed exactly instead of rolled 400 times. The formula is on
+  `/wiki/combat-formula`; the enemies' stats are only in the client bundle
+  (`recommendedAtk` with `hp:Math.round((24+8*e.zone`), read 2026-12-31. The
+  suite pins it to that function's results. Village buildings, guild stats
+  and belt charms are not counted, and the page says so.
+- **Build to a target** (`optimise`): minimums first, then priority sliders,
+  each stat as a share of the most gear can hold. It is a local search; on
+  2026-12-31 no random restart beat it (110 tries over 5 targets).
+- `entry.m` is a chosen enchant (`e12`) or plate (`p12`), `build.pot` the
+  ATK/DEF potion ids. All are shared in links. `m` replaces `x`.
+- A build is `{slot: {id, g: [gem tiers], x}}`. `x` is whatever the worn
+  item's live stats hold beyond gear and gems (enchants, plates, cloak
+  upgrades). It counts only when "Count my live enchants and plates" is on,
+  and is never put in a share link.
+- `clean()` is the trust boundary for storage and `#build=` links: unknown
+  slots, wrong-slot items and bad gem tiers are dropped.
+- Its controls carry no ids, so IWStore never sees them. State:
+  `iwBuildLabV1`. It never writes to the Gear tab's plan.
+- The same file holds quick search (Ctrl+K). After any change to it or to
+  `toolkit-ui.css`, bump the `?v=` in `index.html`: `_headers` sets no rule
+  for them.
 
 Suite AE covers the patches of 2026-11-12 to 2026-12-16 (v8.0; search
 `SUITE AE`). Recipe XP, levels and inputs were compared with the game
@@ -347,9 +394,13 @@ database, search and tooltips (`function buildItemDatabase`) → `function
 switchTab` → Work Order module → **Village Add-ons module** (v5.4, its own
 IIFE) → regression suites A–H.
 
-Tabs: Start · Calculator · Planner · Gear · Work Orders · Skill Tools
-(Construction Planner, Jewelry Calculator, Housing Planner, Belt Planner) · Raids · Items ·
-Settings.
+Sidebar order (Curtis, 2026-12-31; pinned by
+`tests/skill-tools-navigation.test.js`): Start · Progress · World Atlas · Calculator ·
+Leveling Planner · **Skill Tools** (Construction Planner, Jewelry Calc, Housing
+Planner, Belt Planner) · **Gear** (Gear Tool, Build Lab) · Work Orders · Raids ·
+Items. Settings sits in the top bar. The two in bold are dropdowns
+(`.skill-tools-nav`), drawn as boxes so they never read as tools. `switchTab`
+lights and opens whichever one holds the tab, so a new child needs no list.
 
 ## Non-negotiable rules
 
@@ -399,7 +450,9 @@ registry default to the pre-paint default. The legacy sheets and the 8 themes
 stay until the cutover pass deletes them. Spec and phase plan:
 `docs/superpowers/specs/2026-09-22-ashen-iron-native-ui-design.md`.
 
-- A new stylesheet must be tagged, or suite L fails.
+- A new stylesheet must be tagged, or suite L fails. `data-iw-sheet="shared"`
+  (v8.2, `assets/toolkit-ui.css`) stays live under both skins, so it may use
+  only tokens both define.
 - The legacy CSS carries **behaviour**: tab panes, dropdowns, dev-only rows
   and expert mode are shown or hidden by CSS. The Ashen sheet's
   BEHAVIOUR PARITY block mirrors those rules. Suite L checks it textually,
@@ -524,7 +577,10 @@ player.json or saved from the Gear doll, plus the profile seed built from it) ·
 `iwHousingPlanV1` (v6.6: the Housing Planner's goal, prices, options and its
 player.json summary) ·
 `iwBeltPlanV1` (v7.9: the Belt Planner's two working belts, the saved belt each
-is compared with, and its tool inputs).
+is compared with, and its tool inputs) ·
+`iwBuildLabV1` (v8.2: the Build Lab's two builds, saved builds and view options) ·
+`iwProgressV1` (v9.0: import snapshots and goals per character) · `iwWorldSeenV1`
+(v9.0: the last version whose "What's new" was opened).
 
 Two rules govern `IWStore`: **capture is generic** (every `<input>`/`<select>`
 carrying an id is snapshotted by id, so new controls persist automatically),
@@ -558,7 +614,8 @@ re-push shows up on the next load.
 
 ## Repo contents
 
-- `index.html` — **the working file**, v8.0, live since 2026-12-17. v8.0 catches up with the patches of 2026-11-12 to 2026-12-16:
+- `index.html` — **the working file**, v9.0, live since 2026-12-31. v9.0 is the world
+  edition (suite AH), the Build Lab (suite AG) and the sidebar with dropdowns. v8.0 catches up with the patches of 2026-11-12 to 2026-12-16:
   new item data, % ATK, Elemental sets, camps, Supercharge, Thessaly Hard
   (suite AE). v7.9
   adds the Belt Planner in Skill Tools, filled from the profile's

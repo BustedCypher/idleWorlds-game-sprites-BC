@@ -9,8 +9,29 @@
 
 /* ── Navigation ─────────────────────────────────────────────────────── */
 .rail .skill-tool-child { padding-left: 16px; letter-spacing: 0; }
+/* Dropdowns are boxes that hold tools; tools are plain rows. */
+.skill-tools-menu { visibility: hidden; }   /* closed: keep Tab out of it */
+.skill-tools-nav.open > .skill-tools-menu { visibility: visible; }
+.rail .skill-tools-nav { margin: 3px 0; border: 1px solid rgb(var(--text-rgb) / .13); border-radius: 11px; background: rgb(var(--text-rgb) / .045); }
+.rail .skill-tools-nav:hover, .rail .skill-tools-nav.open { border-color: rgb(var(--accent-rgb) / .38); }
+.rail .skill-tools-toggle { padding-right: 6px; }
+.rail .skill-tools-toggle .skill-chevron { position: relative; flex: 0 0 24px; height: 24px; display: grid; place-items: center; border-radius: 7px; background: rgb(var(--text-rgb) / .1); font-size: 0; }
+.rail .skill-tools-toggle .skill-chevron::before { content: ''; width: 7px; height: 7px; border: solid var(--text); border-width: 0 2px 2px 0; rotate: 45deg; }
+.rail .skill-tools-nav.open > .skill-tools-menu { grid-template-columns: minmax(0, 1fr); margin: 0 4px 5px 16px; padding-left: 5px; border-left: 2px solid rgb(var(--accent-rgb) / .38); }
+.rail .skill-tools-nav .skill-tool-child { gap: 8px; padding-left: 8px; padding-right: 4px; }
+/* Open, the tool inside carries the highlight, not both. */
+.rail .skill-tools-nav.open > .skill-tools-toggle { background: none; border-color: transparent; box-shadow: none; }
+.rail .skill-tools-nav.open > .skill-tools-toggle::before { display: none; }
+/* Closed, the box shows the dot of the tool inside it. */
+.rail .skill-tools-nav:not(.open):has(.tab-badge.show) > .skill-tools-toggle .skill-chevron::after { content: ''; position: absolute; top: -2px; right: -2px; width: 7px; height: 7px; border-radius: 50%; background: #D9954A; }
 .skill-tools-nav.open > .skill-tools-menu { max-height: 320px; }
 .botnav .skill-tools-nav.open > .skill-tools-menu { max-height: 320px; }
+/* Centred on its button, the menu ran off the right edge of a phone. */
+@media (max-width: 560px) {
+  .botnav .skill-tools-nav { position: static; }
+  .botnav .skill-tools-menu { left: auto; right: 8px; transform: translateY(8px); }
+  .botnav .skill-tools-nav.open > .skill-tools-menu { transform: none; }
+}
 .rail .tab-btn .tab-icon { transition: transform .25s cubic-bezier(.3,1.6,.5,1), filter .16s; }
 .rail .tab-btn:hover .tab-icon { transform: scale(1.18) rotate(-4deg); }
 .rail .tab-btn.active::before { animation: labNotch .3s cubic-bezier(.3,1.5,.5,1); }
