@@ -319,7 +319,10 @@ depends on:
   100M Salvage, player-supplied 2026-10-22). Absent is not zero, so an unpriced
   step stops the plan.
 - Its controls carry no ids, so IWStore never sees them. It keeps a player.json
-  summary in `iwHousingPlanV1`, never the payload. Its player.json import also
+  summary in `iwHousingPlanV1`, never the payload. The player.json import sits
+  on Start since 2026-12-31 (`#iw-import-private`, "Personal details", beside the
+  public profile), but this script drives it. Gear's own import hands the file
+  on through `iwKeepPlayerJson()`, so both hold the same one. The import also
   feeds the Gear tab's loadout store.
 - `combatStats` already include village add-on buffs (2026-10-22 payload: 2x
   Gather 14 = add-ons 4 + 10 with no gear 2x Gather). The profile-only fallback
@@ -640,7 +643,8 @@ re-push shows up on the next load.
 
 ## Repo contents
 
-- `index.html` — **the working file**, v9.1, live since 2026-12-31. v9.1 adds Item Find odds to
+- `index.html` — **the working file**, v9.2, live since 2026-12-31. v9.2 puts
+  both imports side by side on Start (suite S). v9.1 adds Item Find odds to
   the Atlas, item tooltips, favourites, a side armoury and level-following
   builds to the Build Lab. v9.0 is the world
   edition (suite AH), the Build Lab (suite AG) and the sidebar with dropdowns. v8.0 catches up with the patches of 2026-11-12 to 2026-12-16:

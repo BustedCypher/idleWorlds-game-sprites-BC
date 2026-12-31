@@ -13,7 +13,7 @@
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
   var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
   var esc = iwTipEsc, root = document.documentElement;
-  var VERSION = '9.1', DAY = 864e5;
+  var VERSION = '9.2', DAY = 864e5;
   function calm() { return document.body.classList.contains('force-reduce-motion') || matchMedia('(prefers-reduced-motion: reduce)').matches; }
   var compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 2 });
   function short(n) { return compact.format(Math.round(n)); }
@@ -437,6 +437,7 @@
       d.className = 'w-new';
       d.setAttribute('aria-label', 'What is new');
       d.innerHTML = '<div class="w-new-top" style="background-image:url(' + art(20) + ')"><small>Toolkit ' + VERSION + '</small><h2>The world edition</h2></div><ul>' +
+        '<li><b>New in 9.2.</b> Start holds both imports side by side: your public profile, and your personal details (optional) with your loadouts and inventory.</li>' +
         '<li><b>New in 9.1.</b> Build Lab: favourites, targets for either build, gear that follows your combat level and an armoury you can move to the side. World Atlas: odds with your Item Find.</li>' +
         '<li><b>A world behind every page.</b> All 34 zones, painted, with weather. Raid guides move to the boss\'s own ground. You can turn it off in Settings.</li>' +
         '<li><b>Progress.</b> Each import is saved as a snapshot, so you see XP gained, your pace and how far your goals are.</li>' +

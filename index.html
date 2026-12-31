@@ -3,7 +3,7 @@
 <html lang="en" data-theme="sapphire"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>IdleWorlds Toolkit v9.1</title>
+<title>IdleWorlds Toolkit v9.2</title>
 <meta name="description" content="Plan levels, gear, builds, work orders and raids for IdleWorlds. Free, fan-made, and filled in from your character.">
 <meta name="theme-color" content="#090C12">
 <link rel="icon" type="image/png" href="./assets/app/icon-192.png">
@@ -23,6 +23,11 @@
        CSV) and World Atlas (34 zones). All in assets/world.js + .css. Suite AH.
      - Fixed: a page switch scrolled the title under the top bar. Suite W no
        longer fails when a character is imported. -->
+<!-- v9.2 (31 December 2026):
+     - Start holds both imports side by side: Public profile (levels, worn
+       gear) and Personal details (player.json, optional: loadouts and
+       inventory), moved from the Housing Planner. Gear's own player.json
+       button now updates the planner too. Suite S. -->
 <!-- v9.1 (31 December 2026):
      - World Atlas: "Apply Item Find" scales every fight drop and gem by the
        game's rule, chance x (1 + Item Find / 100). Each zone lists its gem, and
@@ -10693,7 +10698,7 @@
 </style>
 
 <link data-iw-sheet="shared" rel="stylesheet" href="./assets/toolkit-ui.css?v=9.0.9">
-<link data-iw-sheet="shared" rel="stylesheet" href="./assets/world.css?v=9.0.4">
+<link data-iw-sheet="shared" rel="stylesheet" href="./assets/world.css?v=9.0.7">
 <script>
 /* ── Skin switch — pre-paint. ─────────────────────────────────────────
    <html data-skin="ashen"> selects the Ashen Iron native UI; absent means
@@ -10765,7 +10770,7 @@
     <div data-ui=brandname class="brandname">IdleWorlds <em>Toolkit</em></div>
     <div data-ui=brandsub class="brandsub">Fan-made companion</div>
   </div>
-  <span data-ui=ver-pill class="ver-pill">v9.1</span>
+  <span data-ui=ver-pill class="ver-pill">v9.2</span>
   <div data-ui=appbar-spacer class="appbar-spacer"></div>
   <button type="button" class="qs-open" onclick="iwQuickSearch()" aria-label="Search tools, bosses and items" aria-keyshortcuts="Control+K">🔍 <span>Search everything</span><kbd>Ctrl K</kbd></button>
   <!-- Back to the game, below 1060px only: the rail's own button carries it
@@ -10944,13 +10949,21 @@
     <div data-ui=imp-head class="imp-head">
       <span data-ui=imp-text class="imp-icon">⬇️</span>
       <span data-ui=imp-title class="imp-title">Import your character</span>
-      <span data-ui=imp-tag class="imp-tag">fastest way</span>
     </div>
     <div data-ui=imp-sub class="imp-sub">
-      Type your IdleWorlds username and every tool fills itself in — levels, race, housing,
-      gear, bonuses. Skip it if you'd rather enter numbers by hand.
+      Start with your public profile and every tool fills itself in. Add your personal details if you also
+      want advice based on what you own. Skip both if you'd rather enter numbers by hand.
     </div>
-    
+
+    <div class="imp-pair">
+    <section class="imp-part" aria-labelledby="imp-public-h">
+      <h3 id="imp-public-h">Public profile <span data-ui=imp-tag class="imp-tag">start here</span></h3>
+      <p>What the game shows everyone. All it needs is a username.</p>
+      <ul>
+        <li>Levels, XP, race and house</li>
+        <li>The gear you are wearing</li>
+        <li>Your XP bonuses</li>
+      </ul>
     <div data-ui=iw-import-card-row class="imp-row">
       <input id="iw-import-user" placeholder="Your username" spellcheck="false" aria-label="IdleWorlds username">
       <select id="iw-import-league" aria-label="League">
@@ -10962,6 +10975,33 @@
     </div>
     <div data-ui=iw-import-status id="iw-import-status" style="display:none;" hidden></div>
     <div data-ui=saved-state class="saved-state" id="saved-state" style="display:none;" hidden></div>
+    </section>
+
+    <!-- player.json (moved here from the Housing Planner, 2026-12-31). Driven by
+         that planner's script. No ids on the controls: IWStore would keep them. -->
+    <section class="imp-part" id="iw-import-private" aria-labelledby="imp-private-h">
+      <h3 id="imp-private-h">Personal details <span data-ui=imp-tag class="imp-tag">optional</span></h3>
+      <p>Your own account data, from the game's player.json. It is read on this device only; nothing is uploaded.</p>
+      <ul>
+        <li>All your saved loadouts</li>
+        <li>Your inventory: materials and gear you own</li>
+        <li>The Gold and Salvage you hold</li>
+      </ul>
+      <p>Open <a href="https://idleworlds.com/api/player" target="_blank" rel="noopener">idleworlds.com/api/player</a> while signed in to the game, then save the page or copy all of it.</p>
+      <div class="imp-row">
+        <button type="button" class="btn-primary" data-pj-action="pick">Choose player.json</button>
+        <button type="button" class="hq-go" data-pj-action="toggle-paste" aria-expanded="false">Paste JSON</button>
+        <button type="button" class="hq-go" data-pj-action="forget" hidden style="display:none;">Remove</button>
+        <input type="file" accept=".json,application/json" data-pj-file hidden style="display:none;">
+      </div>
+      <div class="hp-paste" data-pj-paste hidden style="display:none;">
+        <textarea rows="4" spellcheck="false" aria-label="player.json contents" placeholder="Paste the whole player.json response here"></textarea>
+        <div><button type="button" class="hq-go" data-pj-action="paste-import">Read pasted JSON</button></div>
+      </div>
+      <div class="hp-status" data-pj-status role="status" aria-live="polite" hidden style="display:none;"></div>
+      <p>Used by the Housing Planner, the Gear tool and the Build Lab.</p>
+    </section>
+    </div>
   </div>
 
     <div data-ui=char-panel class="panel" id="char-panel" style="display:none;" hidden>
@@ -13020,7 +13060,7 @@
     <div data-ui=pane-head class="pane-head">
       <div data-ui=pane-eyebrow class="pane-eyebrow">Housing goal</div>
       <h2 class="pane-title">Housing Planner</h2>
-      <p class="pane-sub">Pick the house you want. The planner reads your character from the profile import and your loadouts from player.json, then finds the fastest mix of Work Orders and salvaging to pay for every step, counting the levels, tiers and gear upgrades you gain on the way.</p>
+      <p class="pane-sub">Pick the house you want. The planner reads your levels from the public profile and your loadouts and inventory from the personal details, both imported on Start, then finds the fastest mix of Work Orders and salvaging to pay for every step, counting the levels, tiers and gear upgrades you gain on the way.</p>
     </div>
 
     <div data-ui=hp-goal-panel class="panel" data-hp-panel="goal">
@@ -13041,41 +13081,12 @@
       </div>
     </div>
 
-    <div data-ui=hp-profile-panel class="panel" data-hp-panel="profile">
-      <div data-ui=panel-head class="panel-head" data-step="2"><span data-ui=dot class="dot"></span>Import your profile</div>
+    <div data-ui=hp-character-panel class="panel" data-hp-panel="character">
+      <div data-ui=panel-head class="panel-head" data-step="2"><span data-ui=dot class="dot"></span>Check your character</div>
       <div data-ui=panel-body class="panel-body hp-stack">
         <p data-ui=hp-profile-summary class="hp-lead" data-hp="profile-summary"></p>
-        <div data-ui=hp-inline-form class="hp-inline-form">
-          <input type="text" data-hp="user" placeholder="Your username" spellcheck="false" autocomplete="off" aria-label="IdleWorlds username">
-          <select data-hp="league" aria-label="League">
-            <option value="standard">Standard</option>
-            <option value="ssf">SSF</option>
-          </select>
-          <button type="button" class="btn-primary" data-hp-action="import-profile">Import profile</button>
-        </div>
-        <div data-ui=hp-profile-status class="hp-status" data-hp="profile-status" role="status" aria-live="polite" hidden style="display:none;"></div>
-        <p data-ui=field-helper class="field-helper">This is the same import as the Start tab. It works on idleworlds.com, where the profile API is same-origin.</p>
-      </div>
-    </div>
-
-    <div data-ui=hp-pj-panel class="panel" data-hp-panel="pj">
-      <div data-ui=panel-head class="panel-head" data-step="3"><span data-ui=dot class="dot purple"></span>Import player.json</div>
-      <div data-ui=panel-body class="panel-body hp-stack">
-        <p data-ui=hp-pj-help class="hp-lead">The profile only shows the gear you are wearing. player.json carries every loadout and the skill it is bound to, the Gold, Salvage and ore you hold, and your Work Order Gold Find cap.
-          Find it at <a href="https://idleworlds.com/api/player" target="_blank" rel="noopener">idleworlds.com/api/player</a>, then save the page or copy all of it.
-          It is read on this device only; nothing is uploaded. Your loadouts also appear in Gear.</p>
-        <div data-ui=hp-pj-row class="hp-inline-form">
-          <button type="button" class="btn-primary" data-hp-action="pick">Choose player.json</button>
-          <button type="button" class="gut-btn" data-hp-action="toggle-paste" aria-expanded="false">Paste JSON</button>
-          <button type="button" class="gut-btn" data-hp-action="forget-pj">Remove</button>
-          <input type="file" accept=".json,application/json" data-hp-file hidden style="display:none;">
-        </div>
-        <div data-ui=hp-paste class="hp-paste" data-hp="paste" hidden style="display:none;">
-          <textarea data-hp="paste-text" rows="4" spellcheck="false" aria-label="player.json contents" placeholder="Paste the whole player.json response here"></textarea>
-          <div data-ui=hp-paste-actions><button type="button" class="gut-btn" data-hp-action="paste-import">Read pasted JSON</button></div>
-        </div>
-        <div data-ui=hp-pj-status class="hp-status" data-hp="pj-status" role="status" aria-live="polite" hidden style="display:none;"></div>
         <div data-ui=hp-pj-summary data-hp="pj-summary"></div>
+        <div data-ui=hp-inline-form class="hp-inline-form"><button type="button" class="hq-go" data-hp-action="go-start">Import or update on Start</button></div>
       </div>
     </div>
 
@@ -13427,6 +13438,7 @@
           You can find your player.json here:
           <a href="https://idleworlds.com/api/player" target="_blank" rel="noopener">idleworlds.com/api/player</a>.
           Save that page or copy all of it, then import or paste it below.
+          This is the same import as Personal details on Start; once is enough.
           It is read on this device only; nothing is uploaded.</p>
         <div data-ui=iwpj-row style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
           <button type="button" class="gut-btn" data-iwpj-action="pick">Import player.json</button>
@@ -38264,6 +38276,9 @@ function syncCombatLevel(val) {
     return true;
   }
 
+  // Start and the Housing Planner show the same file, so hand it on.
+  function importHere(text){ if (importText(text) && window.iwKeepPlayerJson) window.iwKeepPlayerJson(text); }
+
   function onAction(action){
     var id = selectedId(), s = readStore(), i = findIn(s, id), lo = i >= 0 ? s.loadouts[i] : null;
     var eq = window.IWProfile && window.IWProfile.equipped;
@@ -38275,7 +38290,7 @@ function syncCombatLevel(val) {
       if (open) { var t = q('[data-iwpj-text]'); if (t) t.focus(); }
       return;
     }
-    if (action === 'paste-import') { var ta = q('[data-iwpj-text]'); importText(ta ? ta.value : ''); return; }
+    if (action === 'paste-import') { var ta = q('[data-iwpj-text]'); importHere(ta ? ta.value : ''); return; }
     if (action === 'apply' && lo) {
       var r = applyLoadout(lo.id);
       if (!r.ok) { setStatus(r.msg); return; }
@@ -38321,7 +38336,7 @@ function syncCombatLevel(val) {
       if (f.size > MAX_BYTES) { setStatus('Import failed: that file is over 10 MB, so it is not player.json.'); return; }
       setStatus('Reading ' + f.name + '…');
       var rd = new FileReader();
-      rd.onload = function(){ importText(String(rd.result || '')); };
+      rd.onload = function(){ importHere(String(rd.result || '')); };
       rd.onerror = function(){ setStatus('Import failed: the file could not be read.'); };
       rd.readAsText(f);
     });
@@ -38341,6 +38356,13 @@ function syncCombatLevel(val) {
     list: function(){ return clone(readStore().loadouts); },
     apply: function(id){ var r = applyLoadout(id); render(); return r; },
     importText: importText,
+    /** Drops what player.json brought in; loadouts saved by hand stay. */
+    forget: function(){
+      var s = emptyStore();
+      s.loadouts = readStore().loadouts.filter(function(l){ return l && l.origin === 'user'; });
+      s.selectedId = s.loadouts[0] ? s.loadouts[0].id : null;
+      writeStore(s); setStatus(''); render();
+    },
     render: render,
     _internal: { effectLine:effectLine, gemKeyEffect:gemKeyEffect, changedSlots:changedSlots,
                  storeImport:storeImport, storeSaveNew:storeSaveNew, storeOverwrite:storeOverwrite,
@@ -41510,17 +41532,10 @@ var ALCHEMY_BOARD_RATE = 2.0125; // 1.4 × 1.15 × 1.25
       '<p data-ui=hp-cost-help class="field-helper">Type the price the game shows for each step. Plain numbers or k, m and b work (250m, 1.5b). Only Citadel has a default: 1B Gold and 100M Salvage.</p>' : '';
   }
 
-  // ── Step 2: profile import ───────────────────────────────────────
-  function setStatus(which, kind, msg) {
-    var el = q('[data-hp="' + which + '-status"]');
-    if (!el) return;
-    el.setAttribute('data-state', kind || 'info');
-    el.textContent = msg || '';
-    show(el, !!msg);
-  }
+  // ── Step 2: the character, imported on Start ─────────────────────
   function renderProfile() {
-    var p = profile(), panel = q('[data-hp-panel="profile"]');
-    if (panel) panel.classList.toggle('step-done', !!p);
+    var p = profile(), panel = q('[data-hp-panel="character"]');
+    if (panel) panel.classList.toggle('step-done', ready());
     var sum = q('[data-hp="profile-summary"]');
     if (sum) {
       if (!p) sum.textContent = 'No profile imported yet. The planner needs your levels and XP.';
@@ -41532,48 +41547,76 @@ var ALCHEMY_BOARD_RATE = 2.0125; // 1.4 × 1.15 × 1.25
           ' · Construction ' + (lv.construction || '?') + (p.__iwSource === 'player.json' ? ' (from player.json)' : '');
       }
     }
-    var user = q('[data-hp="user"]');
-    if (user && !user.value) {
-      var meta = null;
-      try { var s = window.IWStore && window.IWStore.read(); meta = s && s.profileMeta; } catch (e) {}
-      user.value = (meta && meta.user) || (p && p.displayName) || '';
-    }
   }
-  function importProfile() {
-    var user = (q('[data-hp="user"]') || {}).value || '', league = (q('[data-hp="league"]') || {}).value || 'standard';
-    user = user.trim();
-    if (!user) { setStatus('profile', 'warn', 'Enter your username first.'); return; }
-    var u = document.getElementById('iw-import-user'), l = document.getElementById('iw-import-league');
-    if (!u || typeof window.runIWImport !== 'function') { setStatus('profile', 'err', 'The profile import is not available in this build.'); return; }
-    u.value = user;
-    if (l) l.value = league;
-    setStatus('profile', 'info', 'Looking up ' + user + '…');
-    Promise.resolve(window.runIWImport()).then(function () {
-      var st = document.getElementById('iw-import-status');
-      var ok = st && st.getAttribute('data-state') === 'ok';
-      setStatus('profile', ok ? 'ok' : 'err', (st && st.textContent) || (ok ? 'Profile imported.' : 'Import failed.'));
-      renderAll(); schedule();
-    });
+  // ── player.json: imported on Start, kept by this planner ─────────
+  function sq(sel) { return document.querySelector('#iw-import-private ' + sel); }
+  function pjStatus(kind, msg) {
+    var el = sq('[data-pj-status]');
+    if (!el) return;
+    el.setAttribute('data-state', kind);
+    el.textContent = msg || '';
+    show(el, !!msg);
   }
-
-  // ── Step 3: player.json ──────────────────────────────────────────
-  function importPlayerJson(text) {
-    var summary;
-    try { summary = HP.extractPlayerJson(text); }
-    catch (e) { setStatus('pj', 'err', 'Import failed: ' + e.message); return; }
-    state.pj = summary;
+  /** Start's line for the player.json held now: whose it is, what came in, how old. */
+  function renderStart(note) {
+    var pj = state.pj;
+    show(sq('[data-pj-action="forget"]'), pj);
+    if (!pj) return pjStatus('info', note);
+    var p = profile(), days = Math.floor((Date.now() - (pj.renderedAt || Date.now())) / 86400000), warn = note ? [note] : [];
+    if (days > 2) warn.push('It is ' + days + ' days old: import a fresh one for current levels and stock.');
+    if (p && p.displayName && pj.displayName && p.displayName.toLowerCase() !== pj.displayName.toLowerCase())
+      warn.push('Your public profile is for ' + p.displayName + ', a different character.');
+    pjStatus(warn.length ? 'warn' : 'ok', (pj.displayName || 'Player') + ': ' + pj.loadouts.length + ' loadout' + (pj.loadouts.length === 1 ? '' : 's') + ', ' +
+      big(pj.gold) + ' Gold and ' + big(pj.salvage) + ' Salvage, from ' + new Date(pj.renderedAt || Date.now()).toLocaleString() + '.' + (warn.length ? ' ' + warn.join(' ') : ''));
+  }
+  /** Data changed: replan now if the tab is open, else on the next visit. */
+  function changed() { renderAll(); if (isActive()) schedule(); else last = null; }
+  function keepPlayerJson(text) {
+    state.pj = HP.extractPlayerJson(text);
     state.opts.gfLoadout = null;
     writeStore();
     HP._clearCaches();
-    // The Gear tab reads the same file; feed its loadout store too, so one
-    // import serves both tools. It never replaces an imported profile.
-    try { if (window.iwPlayerLoadouts && typeof window.iwPlayerLoadouts.importText === 'function') window.iwPlayerLoadouts.importText(text); } catch (e) {}
-    var paste = q('[data-hp="paste"]'); show(paste, false);
-    var ta = q('[data-hp="paste-text"]'); if (ta) ta.value = '';
-    var held = HP.stockSalvage(summary.stock).total;
-    setStatus('pj', 'ok', 'Read ' + (summary.displayName || 'player') + "'s player.json: " + summary.loadouts.length + ' loadouts, ' +
-      big(summary.gold) + ' Gold and ' + big(summary.salvage) + ' Salvage on hand' + (held > 0 ? ', and materials that salvage for ' + big(held) + ' more' : '') + '. Your loadouts are in Gear too.');
-    renderAll(); schedule();
+    changed();
+  }
+  function importPlayerJson(text) {
+    try { keepPlayerJson(text); }
+    catch (e) { return pjStatus('err', 'Import failed: ' + e.message); }
+    // The Gear tab and the Build Lab read the same file. It never replaces an imported profile.
+    if (!window.iwPlayerLoadouts.importText(text)) renderStart('This browser would not save the loadouts for Gear.');
+    togglePaste(false);
+    sq('[data-pj-paste] textarea').value = '';
+  }
+  function togglePaste(open) {
+    show(sq('[data-pj-paste]'), open, 'flex');
+    sq('[data-pj-action="toggle-paste"]').setAttribute('aria-expanded', open);
+    if (open) sq('[data-pj-paste] textarea').focus();
+  }
+  function wireStart() {
+    var box = document.getElementById('iw-import-private'), file = sq('[data-pj-file]');
+    if (!box) return;
+    box.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-pj-action]'), a = b && b.getAttribute('data-pj-action');
+      if (a === 'pick') file.click();
+      else if (a === 'toggle-paste') togglePaste(sq('[data-pj-paste]').hidden);
+      else if (a === 'paste-import') importPlayerJson(sq('[data-pj-paste] textarea').value);
+      else if (a === 'forget') {
+        state.pj = null; writeStore(); HP._clearCaches();
+        window.iwPlayerLoadouts.forget();
+        changed();
+        renderStart('Removed from this device. Loadouts you saved yourself are still in Gear.');
+        sq('[data-pj-action="pick"]').focus();
+      }
+    });
+    file.addEventListener('change', function () {
+      var f = file.files && file.files[0];
+      if (!f) return;
+      if (f.size > 10 * 1024 * 1024) return pjStatus('err', 'Import failed: that file is over 10 MB, so it is not player.json.');
+      var rd = new FileReader();
+      rd.onload = function () { importPlayerJson(String(rd.result || '')); file.value = ''; };
+      rd.onerror = function () { pjStatus('err', 'That file could not be read.'); };
+      rd.readAsText(f);
+    });
+    renderStart();
   }
   function roleLine(role, lo, agg) {
     var bits = [];
@@ -41589,11 +41632,10 @@ var ALCHEMY_BOARD_RATE = 2.0125; // 1.4 × 1.15 × 1.25
     return '<li data-ui=hp-role><strong>' + esc(HP.ROLE_LABEL[role]) + '</strong>: ' + esc(lo) + ' — ' + esc(bits.join(' · ')) + '</li>';
   }
   function renderPj() {
-    var pj = state.pj, panel = q('[data-hp-panel="pj"]');
-    if (panel) panel.classList.toggle('step-done', !!pj);
+    var pj = state.pj;
     var sum = q('[data-hp="pj-summary"]'), gfSel = q('[data-hp-opt="gfLoadout"]');
     if (!pj) {
-      if (sum) sum.innerHTML = '<p data-ui=hp-muted class="hp-muted">No player.json yet. Without it the plan uses the profile\'s worn-gear stats for every activity, and assumes no Gold, Salvage or materials on hand.</p>';
+      if (sum) sum.innerHTML = '<p data-ui=hp-muted class="hp-muted">No personal details yet (player.json, optional). Without them the plan uses the profile\'s worn-gear stats for every activity, and assumes no Gold, Salvage or materials on hand.</p>';
       if (gfSel) gfSel.innerHTML = '';
       return;
     }
@@ -41824,7 +41866,7 @@ var ALCHEMY_BOARD_RATE = 2.0125; // 1.4 × 1.15 × 1.25
     });
   }
 
-  function renderAll() { renderGoal(); renderProfile(); renderPj(); renderOptions(); }
+  function renderAll() { renderGoal(); renderProfile(); renderPj(); renderOptions(); renderStart(); }
 
   function wire() {
     var r = pane();
@@ -41837,14 +41879,6 @@ var ALCHEMY_BOARD_RATE = 2.0125; // 1.4 × 1.15 × 1.25
         var k = t.getAttribute('data-hp-opt');
         state.opts[k] = t.type === 'checkbox' ? t.checked : t.type === 'number' ? Math.min(100, Math.max(0, Number(t.value) || 0)) : t.value;
         writeStore(); renderOptions(); if (k === 'gfLoadout' || k === 'gfMode') renderPj(); schedule(); return;
-      }
-      if (t.matches('[data-hp-file]')) {
-        var f = t.files && t.files[0];
-        if (!f) return;
-        var rd = new FileReader();
-        rd.onload = function () { importPlayerJson(String(rd.result || '')); t.value = ''; };
-        rd.onerror = function () { setStatus('pj', 'err', 'That file could not be read.'); };
-        rd.readAsText(f);
       }
     });
     r.addEventListener('input', function (e) {
@@ -41866,15 +41900,16 @@ var ALCHEMY_BOARD_RATE = 2.0125; // 1.4 × 1.15 × 1.25
       var b = e.target.closest('[data-hp-action]');
       if (!b) return;
       var a = b.getAttribute('data-hp-action');
-      if (a === 'import-profile') importProfile();
-      else if (a === 'pick') { var f = q('[data-hp-file]'); if (f) f.click(); }
-      else if (a === 'toggle-paste') { var p = q('[data-hp="paste"]'), open = p && p.style.display === 'none'; show(p, open, 'flex'); b.setAttribute('aria-expanded', open ? 'true' : 'false'); }
-      else if (a === 'paste-import') { var ta = q('[data-hp="paste-text"]'); importPlayerJson(ta ? ta.value : ''); }
-      else if (a === 'forget-pj') { state.pj = null; writeStore(); HP._clearCaches(); setStatus('pj', 'info', 'player.json removed from this planner.'); renderAll(); schedule(); }
-      else if (a === 'run') run();
-      else if (a === 'go-start' && typeof switchTab === 'function') switchTab('home');
+      if (a === 'run') run();
+      else if (a === 'go-start') {
+        switchTab('home');
+        if (!profile()) return window.iwFocusImport();
+        document.getElementById('iw-import-private').scrollIntoView({ block: 'center' });
+        sq('[data-pj-action="pick"]').focus({ preventScroll: true });
+      }
     });
-    window.addEventListener('iw:profile', function () { renderAll(); if (isActive()) schedule(); });
+    wireStart();
+    window.addEventListener('iw:profile', changed);
   }
   function isActive() { var r = pane(); return !!(r && r.classList.contains('active')); }
 
@@ -41883,6 +41918,7 @@ var ALCHEMY_BOARD_RATE = 2.0125; // 1.4 × 1.15 × 1.25
     renderAll();
     if (!last) schedule();
   };
+  window.iwKeepPlayerJson = keepPlayerJson;
   window.iwHousingPlannerState = function () { return { state: state, last: last }; };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wire); else wire();
 })();
@@ -42086,7 +42122,9 @@ var ALCHEMY_BOARD_RATE = 2.0125; // 1.4 × 1.15 × 1.25
       ok('Housing Planner pane missing', !!document.getElementById('tab-housing-planner'));
       ok('Housing Planner tab hook missing', typeof window.iwHousingPlannerEnter === 'function');
       ok('Housing Planner controls must carry no ids (IWStore would persist them)',
-        !document.querySelector('#tab-housing-planner input[id], #tab-housing-planner select[id]'));
+        !document.querySelector('#tab-housing-planner input[id], #tab-housing-planner select[id], #iw-import-private :is(input, select, textarea)[id]'));
+      ok('player.json is imported on Start, not in the planner', !!document.querySelector('#tab-home #iw-import-private [data-pj-file]') &&
+        !document.querySelector('#tab-housing-planner input[type="file"], #tab-housing-planner textarea'));
     } catch (e) {
       fail.push('Housing Planner suite threw: ' + (e && e.message));
     }
@@ -49745,7 +49783,7 @@ var ALCHEMY_BOARD_RATE = 2.0125; // 1.4 × 1.15 × 1.25
 
 <!-- Quick search and the Build Lab (v8.2): last, so every engine global exists. -->
 <script src="./assets/toolkit-ui.js?v=9.0.7"></script>
-<script src="./assets/world.js?v=9.1.0"></script>
+<script src="./assets/world.js?v=9.2.0"></script>
 
 <script>
 /* ════════════════════════════════════════════════════════════════════
