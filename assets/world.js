@@ -13,7 +13,7 @@
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
   var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
   var esc = iwTipEsc, root = document.documentElement;
-  var VERSION = '9.5', DAY = 864e5;
+  var VERSION = '9.5.1', DAY = 864e5;
   function calm() { return document.body.classList.contains('force-reduce-motion') || matchMedia('(prefers-reduced-motion: reduce)').matches; }
   var compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 2 });
   function short(n) { return compact.format(Math.round(n)); }
@@ -443,6 +443,7 @@
       d.className = 'w-new';
       d.setAttribute('aria-label', 'What is new');
       d.innerHTML = '<div class="w-new-top" style="background-image:url(' + art(20) + ')"><small>Toolkit ' + VERSION + '</small><h2>The world edition</h2></div><ul>' +
+        '<li><b>New in 9.5.1.</b> Up to date with the game patches of 31 December and 1 January. Building Parts take 3 logs and no ore. Bought items no longer count for work orders. Your Guild Workshop counts on bars, cloth, rings and amulets. The new Skyrime and Thunderdeep gear is in.</li>' +
         '<li><b>New in 9.5.</b> Build Lab: find the best set from the gear you own (import your player.json), choose the tier of enchants and plates, and see a cloak\'s upgrade, gems and enchants in its tooltip. A combat level below your own now limits the gear it picks. Upgraded shields and metal gear show their full stats. Start has the steps for loading an SSF character.</li>' +
         '<li><b>New in 9.4.4.</b> Fixed: tailoring armour from Tier 22 up now shows its full XP per task, on its card, in its Gear Score, in the Gear Tool and in the Build Lab. Some best XP picks change with it.</li>' +
         '<li><b>New in 9.4.3.</b> In the Build Lab, the gear picker now opens over the build you are not changing, so the one you are changing stays in view with its stats. The arrows show what each piece would change. Prefer the old place? Choose Move to bottom.</li>' +

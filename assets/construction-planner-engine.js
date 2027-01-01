@@ -90,9 +90,8 @@
   }
 
   function create(adapter) {
-    if (!adapter || typeof adapter.building !== 'function' ||
-        typeof adapter.woodName !== 'function' || typeof adapter.oreName !== 'function') {
-      throw new TypeError('A construction planner adapter must provide building, woodName and oreName');
+    if (!adapter || typeof adapter.building !== 'function' || typeof adapter.woodName !== 'function') {
+      throw new TypeError('A construction planner adapter must provide building and woodName');
     }
 
     function requirements(tiers, inventory, timing) {
@@ -127,8 +126,7 @@
         var craftUpperBound = row.missing === null ? row.upperBound : row.missing;
         if (craftUpperBound <= 0) return;
         var provisional = row.missing === null;
-        addAmount(rawMap, 'wood', row.tier, adapter.woodName(row.tier), partCrafts(craftUpperBound) * 2, provisional);
-        addAmount(rawMap, 'ore', row.tier, adapter.oreName(row.tier), partCrafts(craftUpperBound), provisional);
+        addAmount(rawMap, 'wood', row.tier, adapter.woodName(row.tier), partCrafts(craftUpperBound) * 3, provisional);
       });
 
       var rawRows = finishRows(rawMap, inventory, unknownSet);

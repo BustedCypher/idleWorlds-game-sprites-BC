@@ -124,7 +124,7 @@ test('only known items appear on the artwork worklist', async () => {
   const needed = await context.window.iwItemsNeedingArt();
   const zone = new Set(items.filter(zoneUnique).map(item => item.item_id));
   // Stormset Plumb Line (zone 23's special enemy) already has its art.
-  assert.equal(zone.size, 158);
+  assert.equal(zone.size, 161);
   const metals = items.filter(x=>x.item_id.endsWith('_lesser_supply_cache')).map(x=>x.item_id.split('_')[0]);
   assert.equal(metals.length, 34);
   const expectedArt = NEW_WITHOUT_ART.slice();
@@ -140,14 +140,14 @@ test('only known items appear on the artwork worklist', async () => {
   assert.deepEqual(Array.from(unexpected, row => row.name), []);
   // Each listed item really is on the worklist (drop it here once painted).
   assert.deepEqual(expectedArt.filter(id => !needed.some(row => row.id === id)), []);
-  assert.equal(needed.filter(row => row.atlas === 'gear').length, 867);
+  assert.equal(needed.filter(row => row.atlas === 'gear').length, 870);
   assert.equal(needed.filter(row => row.atlas === 'item').length, 581);
   // Most of them borrow a picture meanwhile (borrow_art): only the two charm
   // belts have no gear picture at all, and every borrowed one resolves.
   const bare = needed.filter(row => !(row.atlas === 'gear' ? resolver.gear(row.name).base : resolver.item(row.id)));
   assert.deepEqual(Array.from(bare.filter(row => row.atlas === 'gear'), row => row.id).sort(), ['artisan_belt','combat_belt']);
-  assert.equal(needed.length - bare.length, 1074);
-  assert.equal(manifest.borrowed.gear.length + manifest.borrowed.items.length, 1074);
+  assert.equal(needed.length - bare.length, 1077);
+  assert.equal(manifest.borrowed.gear.length + manifest.borrowed.items.length, 1077);
   assert.deepEqual(resolver.gear('Copper Staff').base, resolver.gear('Copper Sword').base);
   assert.deepEqual(resolver.item('iron_fine_runic_cache'), resolver.item('iron_lesser_supply_cache'));
 });

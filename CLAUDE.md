@@ -136,6 +136,12 @@ Read 2026-12-31 from the live profile API, the client bundle and
   some charms and family sets raise one skill only, so pass the skill.
 - It adds to the gear stat (Enhance, Brew, Enchant, Build) and stops at one
   extra copy at 100%: `iwExtraCopyPct()`, `iwExtraOutputPct(leaf)`.
+- **Guild Workshop** (v9.5.1): +1% per level on bars, cloth, rings and amulets, from
+  `#guild-workshop-level` through `iwGuildWorkshopPct()`. Enhance, Brew, Enchant and
+  Build hold it already, so never add it there; only the Housing Planner does, for
+  player.json loadouts, which add up gear alone. player.json gives it as
+  `player.guildHallStatKeys` (`guildhall:craftProcs:<level>`), read off the client and
+  **not** tried on a real file. The public profile does not show it.
 - It never applies to plates, planks, cut gems, prospecting, or the enhance and
   Super Potion rolls. XP is paid per craft, not per item.
 - Assembly: Bonus Build plus the belt cuts only the raw inputs moved out of
@@ -401,7 +407,7 @@ depends on:
   The planner covers all 12 types in `iwWorkOrderTypes` (seven families:
   Mining, Herbing, Woodcutting, Potions, Smithing, Tailoring, Construction),
   and suite S fails if the tab gains a type the planner does not consider.
-  A Construction order is several parts (`qty`: 3 at T20), not one.
+  A Construction order is several parts (`qty`: 50), not one; a Part is 3 logs and no ore since 2027-01-01.
 - Work Order Gold Find is capped by the game:
   `player.maxWorkOrderGoldFindPercent`, 255 on 2026-10-22.
 - Housing prices are not in any feed. Only Citadel has a default (1B Gold +
@@ -483,7 +489,7 @@ Line numbers drift — grep the anchor instead. Ordered as they appear:
 | Header comments | `IDLEWORLDS TOOLKIT —` | Version history **and an orientation guide to the load-bearing rules. Read it.** |
 | Main CSS | `<style>` (first) | ~228 KB. Eight themes: sapphire (default), dark, light, office, emerald, ruby, topaz, pink |
 | Body markup | `class="tab-bar"` | Tabs, panels, and a **duplicated bottom nav** (`class="botnav"`) |
-| Embedded item data | `id="iw-embedded-items"` | **4.3 MB on ONE line.** 7,714-record snapshot (items.json of 2026-12-16) |
+| Embedded item data | `id="iw-embedded-items"` | **4.3 MB on ONE line.** 8,051 records (items.json of 2026-12-16, patched since) |
 | Core engine | `const TIER_NAMES` → `function switchTab` | ~862 KB, the bulk of the logic |
 | Woodcutting & Construction data | `WOODCUTTING & CONSTRUCTION  (v5.4)` | Wood/building names, Parts XP, Assembly bill, add-on buffs — see `constructionPartsXpForLevel` / `buildingBuffs` |
 | Persistence | `IWStore — persistence` | Generic capture by element id |
@@ -755,7 +761,9 @@ re-push shows up on the next load.
 
 ## Repo contents
 
-- `index.html` — **the working file**, v9.5 (live since 2027-01-01).
+- `index.html` — **the working file**, v9.5.1 (v9.5 is live, since 2027-01-01).
+  v9.5.1 catches up with game patches .971 to .977: Parts of 3 logs, the Guild
+  Workshop, new top-zone drops (suites AF, AI, H and S).
   v9.5 adds best sets from owned gear, enchant and plate tiers, and tooltips that
   show upgrades (suite AG).
   v9.4 adds every gear stat the wiki lists, and Gear Score (suite AJ).

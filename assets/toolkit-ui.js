@@ -873,7 +873,7 @@
         (top ? 'Wins 70% or more up to zone ' + top : 'Under 70% in every zone');
     });
   }
-  function percent(p) { return p > 0 && p < .01 ? 'under 1%' : p < 1 && p > .99 ? 'over 99%' : Math.round(p * 100) + '%'; }
+  function percent(p) { return p > 0 && p < .01 ? 'under 1%' : Math.round(p * 100) >= 100 ? '99%+' : Math.round(p * 100) + '%'; }
   function paintTarget(totals) {
     $$('.bl-want', root).forEach(function (el) {
       var k = el.dataset.want, w = state.want[k], short = w.min - shown(totals[k]);
@@ -1629,6 +1629,7 @@
         var p = winChance({ atk: r[1], def: r[2], hp: r[3], weapon: r[4], fire: r[5], frost: r[5], lightning: r[5] }, FIGHTS[r[0]]);
         ok('zone ' + r[0] + ' win chance ' + p.toFixed(4) + ', the game gives ' + r[6], Math.abs(p - r[6]) < .004);
       });
+      ok('a win chance never reads 100%, as in the game', percent(1) === '99%+' && percent(.996) === '99%+' && percent(.994) === '99%');
       ok('34 zones and 17 special enemies', Object.keys(FIGHTS).length === 51 && FIGHTS['34s'].el === 'frost' && FIGHTS['28s'].el === 'frost');
       ok('special enemies ask the resist the game client lists', [18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34].map(function (n) { return FIGHTS[n + 's'].need; }).join() === '30,30,30,60,60,60,75,75,75,90,90,90,105,105,105,120,120');
       // 7b. What the game adds beyond gear. The first line is Curtis's own

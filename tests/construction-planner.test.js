@@ -52,11 +52,9 @@ const BUILDINGS = {
 };
 
 const WOODS = { 1: 'Greenwake Timber', 2: 'Ironbark', 3: 'Silverwood' };
-const ORES = { 1: 'Copper Ore', 2: 'Iron Ore', 3: 'Silver Ore' };
 const planner = engineModule.create({
   building(tier) { return BUILDINGS[tier]; },
-  woodName(tier) { return WOODS[tier]; },
-  oreName(tier) { return ORES[tier]; }
+  woodName(tier) { return WOODS[tier]; }
 });
 
 function byId(rows, id) {
@@ -84,19 +82,19 @@ test('Training Yard expands only missing Parts into raw requirements', () => {
   });
   assert.deepEqual(byId(result.rawRows, 'wood:1'), {
     id: 'wood:1', kind: 'wood', tier: 1, name: 'Greenwake Timber',
-    required: 400, owned: 100, missing: 300, upperBound: 300, provisional: false
+    required: 550, owned: 100, missing: 450, upperBound: 450, provisional: false
   });
   assert.deepEqual(byId(result.rawRows, 'ore:1'), {
     id: 'ore:1', kind: 'ore', tier: 1, name: 'Copper Ore',
-    required: 200, owned: 25, missing: 175, upperBound: 175, provisional: false
+    required: 50, owned: 25, missing: 25, upperBound: 25, provisional: false
   });
   assert.equal(byId(result.assemblyRows, 'wood:1').missing, 0);
   assert.equal(result.completeInventory, true);
   assert.deepEqual(result.unknownItems, []);
   assert.equal(result.craftCount, 150);
-  assert.deepEqual(result.gatherActions, { woodcutting: 60, mining: 35 });
+  assert.deepEqual(result.gatherActions, { woodcutting: 90, mining: 5 });
   assert.deepEqual(result.times, {
-    woodcutting: 600, mining: 420, parts: 3000, assembly: 180, total: 4200
+    woodcutting: 900, mining: 60, parts: 3000, assembly: 180, total: 4140
   });
 });
 
@@ -104,8 +102,8 @@ test('Bonus Build applies to missing Parts after stock, rounding each tier once'
   const plan = planner.requirements([1], {'parts:1': 50, 'wood:1': 0, 'ore:1': 0},
     {...VALID_TIMING, bonusBuild: 50});
   assert.equal(plan.craftCount, 100);
-  assert.equal(byId(plan.rawRows, 'wood:1').required, 300);
-  assert.equal(byId(plan.rawRows, 'ore:1').required, 150);
+  assert.equal(byId(plan.rawRows, 'wood:1').required, 400);
+  assert.equal(byId(plan.rawRows, 'ore:1').required, 50);
   assert.equal(plan.times.parts, 2000);
   const multi = planner.requirements([2, 3], {'parts:1': 1, 'parts:2': 0, 'parts:3': 0},
     {...VALID_TIMING, bonusBuild: 50});
@@ -132,7 +130,7 @@ test('zero stock is known while blank, negative and NaN stock are unknown', () =
     assert.equal(result.completeInventory, false);
     assert.deepEqual(result.unknownItems, ['parts:1']);
     assert.equal(result.craftCount, null);
-    assert.deepEqual(result.gatherActions, { woodcutting: null, mining: null });
+    assert.deepEqual(result.gatherActions, { woodcutting: null, mining: 10 });
     assert.deepEqual(result.times, {
       woodcutting: null, mining: null, parts: null, assembly: null, total: null
     });
@@ -166,9 +164,8 @@ test('lower-tier Parts share stock across buildings and use their own tier recip
   assert.deepEqual(
     result.rawRows.map(row => [row.id, row.required]),
     [
-      ['wood:2', 25], ['ore:2', 17],
-      ['wood:1', 10], ['ore:1', 5],
-      ['wood:3', 28], ['ore:3', 19]
+      ['wood:2', 35], ['wood:1', 15], ['ore:2', 7],
+      ['wood:3', 38], ['ore:3', 9]
     ]
   );
   assert.equal(result.craftCount, 25);

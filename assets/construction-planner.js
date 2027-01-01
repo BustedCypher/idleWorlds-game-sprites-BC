@@ -113,8 +113,8 @@
     function timing() { return {woodcuttingSeconds:o.seconds(10,setup.housing),miningSeconds:o.seconds(10,setup.housing),partsSeconds:o.seconds(10,setup.housing),assemblySeconds:o.seconds(o.assemblySeconds,setup.housing),gatherYield:setup.gatherYield,bonusBuild:setup.bonusBuild}; }
     function duplicate(t,slot) { return state.installed.some(function(current,i){return i<village.capacity && i!==slot && (state.planned[i] || current)===t;}); }
     function recipeGates(t) {
-      var req = 1+(t-1)*4, out = [];
-      [['construction',req],['woodcutting',Math.max(1,req-4)]].forEach(function(pair){
+      var req = o.tierLevel(t), out = [];
+      [['construction',req],['woodcutting',o.companionLevel(req)]].forEach(function(pair){
         var k=pair[0],v=setup.levels[k];
         if (v == null) out.push('Enter '+label(k)+' level');
         else if (v<pair[1]) out.push(label(k)+' '+pair[1]+' needed (current '+fmt(v)+')');
@@ -127,7 +127,7 @@
       tiers.forEach(function(t){out.push.apply(out,recipeGates(t));});
       result.rawRows.forEach(function(r){
         if (!r.upperBound) return;
-        var skill=r.kind==='wood'?'woodcutting':'mining', req=1+(r.tier-1)*4, value=setup.levels[skill];
+        var skill=r.kind==='wood'?'woodcutting':'mining', req=o.tierLevel(r.tier), value=setup.levels[skill];
         if (value==null) out.push('Enter '+label(skill)+' level for gathering');
         else if (value<req) out.push(label(skill)+' '+req+' needed to gather '+r.name);
       });
@@ -245,8 +245,8 @@
       $('[data-cv-selection-status]').textContent=current===t?'Installed':state.planned[state.selectedSlot]===t?'Planned':'Preview';
       $('[data-cv-building-hero]').innerHTML='<div data-ui=cv-hero-art class="cv-hero-art">'+sprite(t)+'</div><div data-ui=render-building-content><span data-ui=cv-eyebrow class="cv-eyebrow">Village Add-on · Tier '+t+'</span><h3>'+esc(b.name)+'</h3><span data-ui=cv-small class="cv-small">Permanent passive benefits while installed</span></div>';
       $('[data-cv-buffs]').innerHTML='<div data-ui=render-building-content><span data-ui=render-building-text>Primary</span><strong>'+esc(stat(b.buffs.primary.stat,b.buffs.primary.value,true))+'</strong></div><div data-ui=render-building-content><span data-ui=render-building-text>Secondary</span><strong>'+b.buffs.secondary.map(function(v){return esc(stat(v.stat,v.value,true));}).join(' · ')+'</strong></div><div data-ui=render-building-content><span data-ui=render-building-text>Skill level</span><strong>+'+b.buffs.skill.amount+' '+esc(label(b.buffs.skill.skill))+'</strong></div>';
-      var gates=recipeGates(t),req=1+(t-1)*4;
-      $('[data-cv-eligibility]').textContent=(gates.length?'○ ':'✓ ')+'Construction '+req+' · Woodcutting '+Math.max(1,req-4)+(gates.length?' · '+gates.join('; '):' · Recipe levels met');
+      var gates=recipeGates(t),req=o.tierLevel(t);
+      $('[data-cv-eligibility]').textContent=(gates.length?'○ ':'✓ ')+'Construction '+req+' · Woodcutting '+o.companionLevel(req)+(gates.length?' · '+gates.join('; '):' · Recipe levels met');
       $('[data-cv-bonus-compare]').innerHTML='<div data-ui=cv-eyebrow class="cv-eyebrow">Village totals · current → planned</div>'+(comparisonRows(currentBonuses,after)||'<p class="cv-small">No change to current bonuses.</p>');
       $('.cv-refund').hidden=!current||current===t;
       if(current&&current!==t){var refund=engine.refund(current);$('[data-cv-refund]').innerHTML='<p class="cv-small">If '+esc(building(current).name)+' is destroyed:</p>'+refund.rows.map(function(r){return '<div data-ui=cv-refund-row class="cv-refund-row"><span data-ui=cv-refund-text>'+item({name:r.label})+'</span><strong>'+fmt(r.qty)+(Number.isInteger(r.qty)?'':' <small>before rounding</small>')+'</strong></div>';}).join('');}
@@ -276,7 +276,7 @@
       $('[data-cv-scope]').value=state.scope;
       $('[data-cv-scope-note]').textContent=state.scope==='plan'?tiers.length+' planned building'+(tiers.length===1?'':'s')+' · stock shared once · locked slots excluded':building(state.targetTier).name+' · one Assembly';
       updateRows('[data-cv-direct]',r.assemblyRows,'direct',preserve);updateRows('[data-cv-raw]',r.rawRows,'raw',preserve);
-      $('[data-cv-parts]').innerHTML=r.partsRows.map(function(p){return '<div data-ui=cv-parts-row class="cv-parts-row"><strong>'+(p.missing==null?'Up to '+fmt(p.upperBound):fmt(p.missing))+' '+esc(p.name)+'</strong><span data-ui=cv-parts-text>'+fmt(2*Math.ceil(p.upperBound/(1+(state.bonusBuild||0)/100)-1e-9))+' '+esc(o.adapter.woodName(p.tier))+' + '+fmt(Math.ceil(p.upperBound/(1+(state.bonusBuild||0)/100)-1e-9))+' '+esc(o.adapter.oreName(p.tier))+'</span></div>';}).join('')||'<p class="cv-small">No Parts needed.</p>';
+      $('[data-cv-parts]').innerHTML=r.partsRows.map(function(p){return '<div data-ui=cv-parts-row class="cv-parts-row"><strong>'+(p.missing==null?'Up to '+fmt(p.upperBound):fmt(p.missing))+' '+esc(p.name)+'</strong><span data-ui=cv-parts-text>'+fmt(3*Math.ceil(p.upperBound/(1+(state.bonusBuild||0)/100)-1e-9))+' '+esc(o.adapter.woodName(p.tier))+'</span></div>';}).join('')||'<p class="cv-small">No Parts needed.</p>';
       var complete=r.completeInventory&&!blockers.length&&tiers.length>0;
       $('[data-cv-readiness]').textContent=blockers.length?'Requirements pending':!r.completeInventory?'Inventory incomplete':'Ready to gather';
       var warnings=blockers.slice();if(!r.completeInventory)warnings.push('Enter missing inventory values or explicitly set unknown stock to zero.');
@@ -346,8 +346,9 @@
     window.iwConstructionPlannerSelfCheck=function(){
       var failures=[];
       try{var result=engine.requirements([1],{'parts:1':50,'wood:1':100,'ore:1':25},{woodcuttingSeconds:10,miningSeconds:10,partsSeconds:10,assemblySeconds:180,gatherYield:1});
-        if(result.rawRows.find(function(r){return r.id==='wood:1';}).missing!==300)failures.push('Training Yard timber stock allocation');
-        if(result.rawRows.find(function(r){return r.id==='ore:1';}).missing!==175)failures.push('Training Yard ore stock allocation');
+        if(result.rawRows.find(function(r){return r.id==='wood:1';}).missing!==450)failures.push('Training Yard timber stock allocation');
+        if(result.rawRows.find(function(r){return r.id==='ore:1';}).missing!==25)failures.push('Training Yard ore stock allocation');
+        if(o.tierLevel(23)!==87||o.companionLevel(87)!==82)failures.push('Tier 23 levels');
         if(result.times.total!==6430)failures.push('Training Yard total timing');
         if(!document.querySelector('#tab-construction-village'))failures.push('Construction tab missing');
       }catch(e){failures.push('Construction planner: '+e.message);}return failures;

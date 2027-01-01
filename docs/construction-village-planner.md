@@ -10,7 +10,7 @@ Open **Skill Tools → Construction Planner**. Work Orders remains a standalone 
 4. Enter the combined Bonus Build percentage, including applicable Bonus Craft. Enter owned materials. Blank means unknown. Owned Parts reduce crafting first; their ingredients are not charged again. Timber and ore stock is deducted once from the combined crafting and Assembly bill.
 5. Select **Whole village plan** to share inventory across planned buildings. Review gathering locations, missing Parts and estimated continuous action time. Copy the material plan if useful.
 
-Each Part craft uses two logs and one ore. For Assembly, only the raw inputs moved out of the old Parts recipe receive the Bonus Build discount. Expected Part crafts round up once per tier after subtracting stock. The undiscounted Tier 20 plan needs 332,760 raw materials across all tiers.
+Each Part craft uses three logs and no ore. For Assembly, only the raw inputs moved out of the old Parts recipe receive the Bonus Build discount. Expected Part crafts round up once per tier after subtracting stock. The undiscounted Tier 20 plan needs 332,760 raw materials across all tiers.
 
 Housing provides one slot per tier, capped at five. Duplicate types are blocked. Lowering housing retains inactive assignments but excludes them from bonuses and the production bill. Planning and clearing a plan never change the game account.
 
