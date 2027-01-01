@@ -74,8 +74,9 @@
     return s;
   }
   var charms = iwCharmStats;
-  /** Changes whenever the player's charms do, so the lab's own builds can follow. */
-  function charmMark() { return JSON.stringify([charms('combat'), charms('artisan')]); }
+  /** Changes whenever the player's charms do (and, for a build from owned gear, with
+      each player.json), so the lab's own builds can follow. */
+  function charmMark(own) { return JSON.stringify([charms('combat'), charms('artisan')]) + (own ? '|' + (window.iwPlayerLoadouts.owned() || {}).at : ''); }
   /** An item's stats, with the player's charms on the two charm belts. Those are
       never cached: they change with the profile and the Belt Planner. */
   function itemStats(row) { return IW_CHARM_BELTS[row.id] ? iwGearStats(row) : gearStats(row); }
@@ -149,6 +150,17 @@
   function held(k, v) { return Math.min((IW_MORE_STATS[k] || {}).cap || Infinity, Math.max(0, v)); }
   function zero() { var t = {}; STATS.forEach(function (s) { t[s[0]] = 0; }); return t; }
 
+  /** What one piece gives beyond the item itself: gems, and its enchant, plate or upgrade. */
+  function extras(e, slot, live) {
+    var t = zero(), row = rowOf(e.id), mod = row && e.m && finish(row, e.m);
+    if (row) e.g.slice(0, socketsOf(e, slot)).forEach(function (g) {
+      if (g) t[CUT_GEM_EFFECT[g].stat] += CUT_GEM_EFFECT[g].value;
+    });
+    if (mod) mod.forEach(function (m) { t[m.stat] += m.value; });
+    // An item the database does not know has nothing BUT its own numbers.
+    else if (e.x && (live || !row)) addStats(t, e.x);
+    return t;
+  }
   /** Gear + gems + set bonuses + chosen enchants, plates and potions. `live`
       also counts entry.x: the enchants, plates and cloak upgrades that came
       with imported gear. A chosen enchant, plate or cloak upgrade (entry.m) replaces x. */
@@ -161,14 +173,8 @@
       if (row) {
         physical[slot] = { winner: row };
         addStats(t, itemStats(row));
-        e.g.slice(0, socketsOf(e, slot)).forEach(function (g) {
-          if (g) t[CUT_GEM_EFFECT[g].stat] += CUT_GEM_EFFECT[g].value;
-        });
       }
-      // An item the database does not know has nothing BUT its own numbers.
-      var mod = row && e.m && finish(row, e.m);
-      if (mod) mod.forEach(function (m) { t[m.stat] += m.value; });
-      else if (e.x && (live || !row)) addStats(t, e.x);
+      addStats(t, extras(e, slot, live));
     });
     ['atk', 'def'].forEach(function (k) {
       var p = build.pot && potions()[build.pot[k]];
@@ -218,15 +224,41 @@
     var b = { name: lo.name, slots: {} };
     SLOT_ORDER.forEach(function (slot) {
       var it = lo.equipped && lo.equipped[slot];
-      if (!it) return;
-      var db = iwResolveDbItem(it), row = rowOf(db && db.id);
-      var base = row ? iwGearStats(row) : { atk: Number(it.atk) || 0, def: Number(it.def) || 0, xpPerTask: Number(it.xp) || 0 };
-      var live = iwApplyLiveSocketEffects(base, it, slot);
-      [it.cloakUpgradeLine, it.cloakUpgradeLine2].map(iwParseCloakUpgradeLine).forEach(function (l) {
-        if (l && l.stat) live.stats[l.stat] = (live.stats[l.stat] || 0) + l.value;
-      });
-      b.slots[slot] = entryFrom(it, row, live.statuses, live.stats);
+      if (it) b.slots[slot] = importedEntry(it, slot);
     });
+    return b;
+  }
+  /** A piece from player.json (the importer's shape) → entry. */
+  function importedEntry(it, slot) {
+    var db = iwResolveDbItem(it), row = rowOf(db && db.id);
+    var base = row ? iwGearStats(row) : { atk: Number(it.atk) || 0, def: Number(it.def) || 0, xpPerTask: Number(it.xp) || 0 };
+    var live = iwApplyLiveSocketEffects(base, it, slot);
+    [it.cloakUpgradeLine, it.cloakUpgradeLine2].map(iwParseCloakUpgradeLine).forEach(function (l) {
+      if (l && l.stat) live.stats[l.stat] = (live.stats[l.stat] || 0) + l.value;
+    });
+    return entryFrom(it, row, live.statuses, live.stats);
+  }
+  /** The gear in the last player.json as [{ slot, row, e }], or null when there is none.
+      A cloak's upgrade is its own for good, so it becomes e.m and always counts. */
+  function ownedGear() {
+    var held = window.iwPlayerLoadouts.owned();
+    return held && held.items.map(function (it) {
+      var row = rowOf((iwResolveDbItem(it) || {}).id), slot = row && iwItemSlotKey(row);
+      if (!slot) return null;
+      var e = importedEntry(it, slot), up = [it.cloakUpgradeLine, it.cloakUpgradeLine2].map(iwParseCloakUpgradeLine).filter(Boolean);
+      var k = ['c' + it.cloakUpgradeTier].concat(up.map(function (l) { return l.stat; })).join(':'), made = up.length && slot === 'cloak' && finish(row, k);
+      if (made && made.every(function (m, i) { return m.value === up[i].value; })) { e.m = k; delete e.x; }
+      return { slot: slot, row: row, e: e };
+    }).filter(Boolean);
+  }
+  var OWN_STAT = { attack: 'atk', defence: 'def', xptask: 'xpPerTask', itemfind: 'itemFind', goldfind: 'goldFind' };
+  /** The best set for one goal from the gear in player.json, gems as they are. */
+  function ownBuild(goal, lv) {
+    var want = cleanWant({}), b;
+    want[OWN_STAT[goal] || goal].w = 10;
+    b = optimise(want, lv, 0, false, undefined, ownedGear()).build;
+    b.name = 'Best ' + GOALS.filter(function (g) { return g[0] === goal; })[0][1] + ' I own';
+    b.auto.of = 'own:goal:' + goal;
     return b;
   }
   function withGoal(goal, fn) {
@@ -386,10 +418,12 @@
     return iwActiveSetsForSlots(doll, 'balanced') || [];
   }
 
-  /** want → { build, short: [stats under their minimum] }.
+  /** want → { build, short: [stats under their minimum] }. `mods` is false, true
+      (enchants and plates of the level's tier) or { e: tier, p: tier }, 0 for the
+      level's. `mine` (ownedGear()) limits it to those pieces, gems as they are.
       shortcut: a local search (single swaps, whole-set swaps, then pairs), so
       the best mix is not proven. Replace with a solver if a better build turns up. */
-  function optimise(want, lv, plus, addMods, pot) {
+  function optimise(want, lv, plus, addMods, pot, mine) {
     // A rare stat joins the search only when it is asked for.
     var KEYS = STATS.map(function (s) { return s[0]; }).filter(function (k) { return !rare(k) || want[k].min || want[k].w; }), PCT = KEYS.indexOf('atkPct'), ATK = KEYS.indexOf('atk'), base = ownAtk(lv);
     var min = KEYS.map(function (k) { return want[k] ? want[k].min : 0; }), weight = KEYS.map(function (k) { return want[k] ? want[k].w : 0; });
@@ -397,6 +431,11 @@
     function vec(o) { return KEYS.map(function (k) { return Number(o[k]) || 0; }); }
 
     var pool = SLOT_ORDER.map(function (slot) {
+      if (mine) return mine.filter(function (o) { return o.slot === slot && wearable(o.row, lv); }).map(function (o) {
+        var v = Object.assign({}, itemStats(o.row)), x = extras(o.e, slot, false);
+        STATS.forEach(function (s) { v[s[0]] = (Number(v[s[0]]) || 0) + x[s[0]]; });
+        return { row: o.row, e: o.e, v: vec(v), n: 0, sets: setsOf(o.row), up: [] };
+      });
       return families(slot, plus, function (r) { return wearable(r, lv) && iwGearRecommendable(r); }).map(function (r) {
         var up = !plus || slot !== 'cloak' ? [] : graftPool(r).map(function (s) {
           return { i: KEYS.indexOf(s), k: s, value: graft(r, s, plus), second: graft(r, s, plus === 3 ? 1 : plus) };
@@ -446,7 +485,7 @@
     for (var g = 1; g <= tier; g++) { var fx = CUT_GEM_EFFECT[g], i = KEYS.indexOf(fx.stat); if (!gems[i] || fx.value > gems[i].value) gems[i] = { i: i, value: fx.value, k: g }; }
     gems = Object.keys(gems).map(function (k) { return gems[k]; });
     var mods = SLOT_ORDER.map(function (slot) {
-      return !addMods ? [] : modsFor(slot).filter(function (m) { return m.tier === modTier; })
+      return !addMods ? [] : modsFor(slot).filter(function (m) { return m.tier === (addMods[m.k[0]] || modTier); })
         .map(function (m) { return { i: KEYS.indexOf(m.stat), value: m.value, k: m.k }; });
     });
     var drunk = vec(evaluate({ slots: {}, pot: pot }, false).totals), bonus = {};
@@ -559,12 +598,12 @@
       if (grew) best = climb(best.pick);
     }
 
-    var end = judge(best.pick, true), build = { name: 'My target', slots: {}, auto: { of: 'target', lv: lv, charms: charmMark() } };
+    var end = judge(best.pick, true), build = { name: 'My target', slots: {}, auto: { of: mine ? 'own:target' : 'target', lv: lv, charms: charmMark(mine) } };
     if (pot) build.pot = pot;
     best.pick.forEach(function (c, s) {
       if (!c) return;
-      var slot = SLOT_ORDER[s], e = build.slots[slot] = newEntry(c.row, slot, 0);
-      e.g = e.g.map(function () { return end.gems.shift(); });
+      var slot = SLOT_ORDER[s], e = build.slots[slot] = c.e ? Object.assign({}, c.e, { g: c.e.g.slice() }) : newEntry(c.row, slot, 0);
+      if (!c.e) e.g = e.g.map(function () { return end.gems.shift(); });
       if (end.mods[slot]) e.m = end.mods[slot];
     });
     return { build: build, short: KEYS.filter(function (k, i) { return min[i] && Math.round(full(i, end.t[i], end.t[PCT])) < min[i]; }) };
@@ -597,7 +636,8 @@
       if (p && p.stat === k) (b.pot = b.pot || {})[k] = id;
     });
     var auto = raw && raw.auto;
-    if (auto && auto.lv >= 1 && (auto.of === 'target' || GOALS.some(function (g) { return 'goal:' + g[0] === auto.of; })))
+    var of = auto && String(auto.of).replace(/^own:/, '');
+    if (auto && auto.lv >= 1 && (of === 'target' || GOALS.some(function (g) { return 'goal:' + g[0] === of; })))
       b.auto = { of: auto.of, lv: Number(auto.lv), charms: String(auto.charms || '').slice(0, 2000) };
     return b;
   }
@@ -623,6 +663,7 @@
     } catch (e) { return null; }
   }
 
+  function modTier(v) { return TIER_NAMES[v] ? Number(v) : 0; }   // 0: the best for the level
   function load() {
     var raw = null;
     try { raw = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
@@ -630,7 +671,7 @@
     state = {
       a: raw.a ? clean(raw.a) : null, b: raw.b ? clean(raw.b) : null,
       saved: (Array.isArray(raw.saved) ? raw.saved : []).slice(0, 30).map(clean),
-      live: !!raw.live, mods: raw.mods !== false, level: Number(raw.level) || 0,
+      live: !!raw.live, mods: raw.mods !== false, own: !!raw.own, enchant: modTier(raw.enchant), plate: modTier(raw.plate), level: Number(raw.level) || 0,
       stat: STAT_LABEL[raw.stat] ? raw.stat : 'atk', plus: raw.plus >= 0 && raw.plus <= 4 ? Number(raw.plus) : 4,
       wear: raw.wear !== false, aside: raw.v >= 4 ? !!raw.aside : true, aim: raw.aim === 'a' ? 'a' : 'b', v: 4,   // v4: beside the build is the default
       fight: FIGHTS[raw.fight] ? raw.fight : '', want: cleanWant(raw.want)
@@ -653,14 +694,18 @@
     if (!state.b) state.b = goalBuild('attack', level());
   }
 
+  /** "Build to a target" as the panel is set now. */
+  function target(pot, own) {
+    return optimise(state.want, level(), state.plus, state.mods && { e: state.enchant, p: state.plate }, pot, own ? ownedGear() : null);
+  }
   /** Builds the lab chose (build.auto) follow the combat level and your charms; gear you
       picked never moves. Returns the sides that were rebuilt. */
   function refit() {
-    var lv = level(), mark = charmMark();
+    var lv = level();
     return ['a', 'b'].filter(function (k) {
-      var b = state[k];
-      if (!b || !b.auto || (b.auto.lv === lv && b.auto.charms === mark)) return false;
-      state[k] = b.auto.of === 'target' ? optimise(state.want, lv, state.plus, state.mods, b.pot).build : goalBuild(b.auto.of.slice(5), lv);
+      var b = state[k], own = b && b.auto && /^own:/.test(b.auto.of), of = b && b.auto && b.auto.of.replace(/^own:/, '');
+      if (!of || (b.auto.lv === lv && b.auto.charms === charmMark(own)) || (own && !window.iwPlayerLoadouts.owned())) return false;
+      state[k] = of === 'target' ? target(b.pot, own).build : (own ? ownBuild : goalBuild)(of.slice(5), lv);
       if (b.pot) state[k].pot = b.pot;
       return true;
     });
@@ -686,8 +731,22 @@
     var hit = iwTipFindItem({ id: id, name: name });
     return hit ? ' data-iw-hover-item="' + esc(hit.id) + '"' : ' title="' + esc(name) + '"';
   }
+  /** Adds the piece as this build wears it to that tooltip: the item's card alone
+      knows nothing of its gems, cloak upgrade, enchant or plate. */
+  function copyTip(e, slot) {
+    var row = rowOf(e && e.id), up = slot === 'cloak' && e && e.m;
+    if (!row) return '';
+    var base = itemStats(row), add = extras(e, slot, true), rows = STATS.filter(function (s) { return add[s[0]]; }).map(function (s) {
+      return [s[1], shown((Number(base[s[0]]) || 0) + add[s[0]], s[0]) + s[2], (add[s[0]] > 0 ? '+' : '') + shown(add[s[0]], s[0]) + s[2]];
+    });
+    return rows.length ? ' data-iw-copy="' + esc(JSON.stringify({ name: up ? e.n + '+' + up[1] : '', rows: rows,
+      note: e.x && !e.m && !state.live ? 'The totals leave out its imported enchant, plate or upgrade. Tick “Count my live enchants and plates” to add them.' : '' })) + '"' : '';
+  }
   function sideName(side) { return 'Build ' + side.toUpperCase(); }
 
+  var TIER_OPTIONS = '<option value="0">Best for my level</option>' + Object.keys(TIER_NAMES).map(function (t) {
+    return '<option value="' + t + '">Tier ' + t + ' · ' + esc(TIER_NAMES[t]) + '</option>';
+  }).join('');
   var PLUS_OPTIONS = [0, 1, 2, 3, 4].map(function (n) { return '<option value="' + n + '">up to +' + n + '</option>'; }).join('');
   function skeleton() {
     var embers = '';
@@ -746,6 +805,9 @@
           '><summary>More stats: Steal, crafting, skill levels, runes</summary>' + wants(EXTRA) + '</details>' +
         '<div class="bl-actions"><label>Upgrades <select data-bl="plus">' + PLUS_OPTIONS + '</select></label>' +
           '<label class="bl-check"><input type="checkbox" data-bl="mods"> Add enchants and plates</label>' +
+          '<label>Enchants <select data-bl="enchant">' + TIER_OPTIONS + '</select></label>' +
+          '<label>Plates <select data-bl="plate">' + TIER_OPTIONS + '</select></label>' +
+          '<label class="bl-check"><input type="checkbox" data-bl="own"> <span></span></label>' +
           ['a', 'b'].map(function (k) {
             return '<button type="button" class="bl-primary" data-bl-do="target" data-side="' + k + '">Find gear for ' + sideName(k) + '</button>';
           }).join('') +
@@ -758,7 +820,7 @@
   function importBox(box, done) {
     box.setAttribute('data-pj-box', '');
     box.innerHTML = '<p>Adds the loadouts you saved in the game to both “Gear from” menus. Open <a href="https://idleworlds.com/api/player" target="_blank" rel="noopener">idleworlds.com/api/player</a> while signed in to the game, then save the page or copy all of it. It is read on this device only, and is the same import as Personal details on Start.</p>';
-    ['.imp-row', '[data-pj-paste]', '[data-pj-status]'].forEach(function (sel) {
+    ['[data-pj-ssf]', '.imp-row', '[data-pj-paste]', '[data-pj-status]'].forEach(function (sel) {
       box.appendChild($('#iw-import-private ' + sel).cloneNode(true));
     });
     $('[data-pj-paste]', box).hidden = true;
@@ -782,7 +844,7 @@
       var on = open && open.side === side && open.slot === slot, up = slot === 'cloak' && e && e.m;
       var name = e && e.n + (up ? '+' + up[1] : '');   // a cloak's own name never shows its upgrade
       return '<button type="button" class="bl-slot' + (e ? '' : ' is-empty') + (same ? '' : ' is-diff') + (on ? ' is-open' : '') +
-        '" data-slot="' + slot + '"' + (e ? tip(e.id, e.n) : ' title="Empty ' + SLOT_META[slot].label.toLowerCase() + ' slot"') +
+        '" data-slot="' + slot + '"' + (e ? tip(e.id, e.n) + copyTip(e, slot) : ' title="Empty ' + SLOT_META[slot].label.toLowerCase() + ' slot"') +
         ' aria-label="' + esc(sideName(side) + ', ' + SLOT_META[slot].label + ': ' + (name || 'empty')) + '">' +
         (e ? icon(name, slot) : '<span class="bl-ghost" aria-hidden="true">' + SLOT_META[slot].icon + '</span>') +
         '<span class="bl-pips" aria-hidden="true">' + pips + '</span>' + (e && e.m && !up ? '<span class="bl-mod" aria-hidden="true">✦</span>' : '') + '</button>';
@@ -835,6 +897,8 @@
       $('[data-bl-source="' + k + '"]', root).innerHTML = '<option value="" selected>' + esc(state[k].name) + '</option>' +
         group('My character', window.IWProfile && window.IWProfile.equipped ? [['worn', 'My gear']] : []) +
         group('Favourites', saved) + group('player.json loadouts', loadouts) +
+        group('Best from gear I own', window.iwPlayerLoadouts.owned() ? GOALS.filter(function (g) { return WANTS.indexOf(OWN_STAT[g[0]] || g[0]) >= 0; })
+          .map(function (g) { return ['own:' + g[0], 'Best ' + g[1] + ' I own']; }) : []) +
         group('Best for my level', GOALS.map(function (g) { return ['goal:' + g[0], 'Best ' + g[1]]; })) +
         group('Other', [['empty', 'Start empty']]);
     });
@@ -928,6 +992,15 @@
     $('[data-bl="level"]', root).value = level();
     $('[data-bl="live"]', root).checked = state.live;
     $('[data-bl="mods"]', root).checked = state.mods;
+    ['enchant', 'plate'].forEach(function (k) {
+      var el = $('[data-bl="' + k + '"]', root);
+      el.value = state[k];
+      el.parentNode.hidden = !state.mods;
+    });
+    var has = !!window.iwPlayerLoadouts.owned(), own = $('[data-bl="own"]', root);
+    own.checked = has && state.own;
+    own.disabled = !has;
+    own.nextElementSibling.textContent = has ? 'Only gear I own, with the gems it has' : 'Only gear I own (import your player.json above first)';
     $('.bl-target [data-bl="plus"]', root).value = state.plus;
     $('[data-bl-do="undo"]', root).disabled = !undo.length;
     paintSources();
@@ -1016,7 +1089,8 @@
     var row = rowOf(cur && cur.id), now = row ? gives(row, k, evaluate(state[open.side], state.live).totals) : 0;
     $('.bl-shelf', sheet).innerHTML = list.slice(0, LIMIT).map(function (c) {
       var d = shown(shown(c.v, k) - shown(now, k), k), mine = cur && cur.id === c.row.id;
-      return '<button type="button" class="bl-card' + (mine ? ' is-on' : '') + '" data-id="' + esc(c.row.id) + '"' + tip(c.row.id, c.row.name) + '>' + icon(c.row.name, open.slot) +
+      return '<button type="button" class="bl-card' + (mine ? ' is-on' : '') + '" data-id="' + esc(c.row.id) + '"' + tip(c.row.id, c.row.name) +
+        copyTip(mine ? cur : withPiece(state[open.side], open.slot, c.row).slots[open.slot], open.slot) + '>' + icon(c.row.name, open.slot) +
         '<b>' + esc(c.row.name) + '</b><small>' + (c.row.tier ? 'Tier ' + c.row.tier : 'No tier') + '</small>' +
         '<span>' + shown(c.v, k).toLocaleString() + STAT_UNIT[k] + ' ' +
         (mine ? '<em>in build</em>' : d ? '<em class="' + (d > 0 ? 'up">▲ ' : 'down">▼ ') + Math.abs(d) + '</em>' : '') + '</span></button>';
@@ -1059,7 +1133,7 @@
     var e = state[open.side].slots[open.slot], n = e ? socketsOf(e, open.slot) : 0;
     sheet.dataset.side = open.side;
     $('h3', sheet).innerHTML = '<span class="bl-badge" aria-hidden="true">' + open.side.toUpperCase() + '</span>' +
-      SLOT_META[open.slot].label + (e ? ' <small>' + iwItemRefIfKnown(e.n) + '</small>' : '');
+      SLOT_META[open.slot].label + (e ? ' <small' + copyTip(e, open.slot) + '>' + iwItemRefIfKnown(e.n) + '</small>' : '');
     var gems = '';
     for (var i = 0; i < n; i++)
       gems += '<label class="bl-pick">Socket ' + (i + 1) + ' <select data-bl-gem="' + i + '"><option value="0">Empty</option>' +
@@ -1160,7 +1234,7 @@
     copy: function () { commit(function () { state.b = clean(state.a); }); paint(); },
     fresh: function () { commit(function () { state.b = empty('New build'); }); paint(); },
     target: function (el) {
-      var k = state.aim = el.dataset.side, r = optimise(state.want, level(), state.plus, state.mods, state[k].pot);
+      var k = state.aim = el.dataset.side, r = target(state[k].pot, state.own && window.iwPlayerLoadouts.owned());
       commit(function () { state[k] = r.build; });
       paint();
       toast(r.short.length ? 'No gear reaches every minimum at this level. This is the closest found.' : sideName(k) + ' updated. Undo brings the old one back.');
@@ -1285,7 +1359,8 @@
     }
     if (el.dataset.blMin) state.want[el.dataset.blMin].min = Math.min(9999, Math.max(0, parseInt(el.value, 10) || 0));
     else if (el.dataset.blWeight) state.want[el.dataset.blWeight].w = Number(el.value);
-    else if (k === 'live' || k === 'wear' || k === 'mods') state[k] = el.checked;
+    else if (k === 'live' || k === 'wear' || k === 'mods' || k === 'own') state[k] = el.checked;
+    else if (k === 'enchant' || k === 'plate') state[k] = modTier(el.value);
     else if (k === 'fight') state.fight = el.value;
     else if (k === 'plus') state.plus = Number(el.value);
     else if (k === 'stat') state.stat = el.value;
@@ -1296,6 +1371,7 @@
     var kind = v.split(':')[0], id = v.slice(kind.length + 1), b = null;
     if (kind === 'worn') b = wornBuild();
     if (kind === 'goal') b = goalBuild(id, level());
+    if (kind === 'own') b = ownBuild(id, level());
     if (kind === 'saved') b = clean(state.saved[Number(id)]);
     if (kind === 'loadout') b = loadoutBuild(window.iwPlayerLoadouts.list().filter(function (l) { return String(l.id) === id; })[0]);
     if (kind === 'empty') b = empty('New build');
@@ -1682,12 +1758,71 @@
         var got = window.iwPlayerLoadouts.list().filter(function (l) { return l.name === 'Lab probe'; })[0];
         ok('the loadout becomes a build', !!got && loadoutBuild(got).slots.helmet.id === 'bloodstone_helm_plus_4');
         ok('its controls carry no ids', !$('[id]', box));
+        ok('the SSF steps come with the import box', !!$('[data-pj-ssf] a[href="https://idleworlds.com/ssf"]', box));
+        // 11. Gear I own: only pieces in the bag, with the gems and the cloak upgrade they have.
+        var bag = function (key, slot, extra) { return Object.assign({ id: key, itemKey: key, variantId: null, quantity: 1, item: { key: key, name: rowOf(key).name, equipmentSlot: slot } }, extra); };
+        var locked = items().bySlot.chest.filter(function (r) { return r.tier === 21 && !iwCanEquip(r, 62); })[0];
+        window.iwPlayerLoadouts._internal.storeImport(window.iwParsePlayerJson({ player: { id: 'build-lab-probe', leagueType: 'ssf', equippedHelmetKey: 'bloodstone_helm_plus_4' }, inventory: [
+          bag('bloodstone_helm_plus_4', 'helmet', { variantId: 'h', socketedGemKey: 'cut_zircon', socketEffect: { stat: 'xpTaskBonus', value: 6 } }),
+          bag('bloodstone_chest_plus_4', 'chest', { quantity: 0 }), bag('iron_chest', 'chest'), bag(locked.id, 'chest'),
+          bag(tiers[10].id, 'cloak', { variantId: 'c', cloakUpgradeTier: 4, cloakUpgradeStatKey: 'attackBonus', cloakUpgradeStatValue: 24, cloakUpgradeStatKey2: 'frostResist', cloakUpgradeStatValue2: 5 })] }));
+        var mineB = ownBuild('attack', 62), ms = mineB.slots;
+        ok('owned gear only: ' + Object.keys(ms).sort().join(), Object.keys(ms).sort().join() === 'chest,cloak,helmet' && ms.chest.id === 'iron_chest' && ms.helmet.id === 'bloodstone_helm_plus_4');
+        ok('an owned piece keeps its own gem and its empty socket stays empty', ms.helmet.g.filter(Boolean).length === 1 && evaluate({ slots: { helmet: ms.helmet } }, false).totals.xpPerTask >= 6);
+        ok('an owned cloak counts its upgrade with the live box off', ms.cloak.m === 'c4:atk:frost' && !ms.cloak.x);
+        ok('owned gear obeys the level', !ownBuild('attack', 1).slots.helmet);
+        ok('an owned build follows the level and the next import', clean(mineB).auto.of === 'own:goal:attack' && mineB.auto.charms !== charmMark());
+        var heldO = state;
+        try {
+          state = { a: mineB, b: null, saved: [], level: 62 };
+          ok('nothing to rebuild while the bag stays', !refit().length);
+          state.level = 1;
+          ok('a lower level rebuilds it from the bag', refit().join() === 'a' && !state.a.slots.helmet);
+          window.iwPlayerLoadouts.forget();
+          state.level = 62;
+          ok('no player.json: an owned build is left alone', !refit().length && !window.iwPlayerLoadouts.owned());
+        } finally { state = heldO; }
       } finally {
         box.remove();
         hp.state.pj = heldPj; hp.state.opts.gfLoadout = heldGf;
         window.iwHousingPlan._clearCaches();
         hp.paint();
       }
+      // 12. Enchants and plates of a chosen tier, each on its own.
+      var fit = optimise(cleanWant(), 62, 4, { e: 5, p: 3 }).build.slots, auto12 = optimise(cleanWant(), 62, 4, { e: 0, p: 3 }).build.slots;
+      var ends = SLOT_ORDER.map(function (k) { return k !== 'cloak' && fit[k] && fit[k].m; }).filter(Boolean);
+      ok('target enchants are tier 5 and plates tier 3: ' + ends.join(), fit.weapon.m === 'e5' && ends.indexOf('p3') >= 0 && ends.every(function (m) { return m === 'e5' || m === 'p3'; }));
+      ok('"Best for my level" still follows it', auto12.weapon.m === 'e' + maxTierForLevel(62));
+      ok('a tier that does not exist is the level\'s', modTier('99') === 0 && modTier('<b>') === 0 && modTier('12') === 12);
+      // 13. A combat level below the character's own plans a lower character.
+      var own13 = window.IWProfile;
+      try {
+        window.IWProfile = { id: 'build-lab-probe', displayName: 'build-lab-probe', skills: [{ skillKey: 'combat', level: 71 }, { skillKey: 'mining', level: 80 }] };
+        var any = { req: 'Requires Lv 65 (any skill)' }, pick13 = { req: 'Requires Mining Lv 65' };
+        ok('own level: the best skill opens any-skill gear', iwCanEquip({ req: 'Requires Lv 79 (any skill)' }, 71) && iwCanEquip(pick13, 71));
+        ok('a lower level closes it', !iwCanEquip(any, 30) && !iwCanEquip(pick13, 30) && iwCanEquip({ req: 'Requires Lv 29 (any skill)' }, 30));
+        ok('a higher level opens more', iwCanEquip({ req: 'Requires Lv 90 (any skill)' }, 90) && iwCanEquip(pick13, 90));
+        var low13 = goalBuild('xptask', 30).slots;
+        ok('every piece of a lower build fits that level', SLOT_ORDER.every(function (k) {
+          var e = low13[k], need = e && /Lv (\d+)/.exec(rowOf(e.id).req);
+          return !need || Number(need[1]) <= 30;
+        }));
+      } finally { window.IWProfile = own13; }
+      // 14. Tooltips: the real +N stats, and the piece as the build wears it.
+      var card = function (html) { var d = document.createElement('div'); d.innerHTML = html; return $$('.iw-tip-stat', d).map(function (r) { return r.textContent; }).join('|'); };
+      var ward = IDB_STATE.items.filter(function (i) { return /^warded_shield_tier_21_.*_plus_4$/.test(i.id); })[0], wardDef = /DEF \+(\d+)/.exec(ward.description)[1];
+      ok('a +4 shield\'s card shows DEF ' + wardDef + ', not the column\'s ' + ward.def, Number(wardDef) > ward.def && new RegExp('DEF' + wardDef + '(\\||$)').test(card(iwTipRender(ward))));
+      var heldT = state;
+      try {
+        state = { live: false };
+        var host = document.createElement('div'), up14 = cloak(tiers[20].id, 'c4:atk:frost').slots.cloak;
+        host.innerHTML = '<i' + copyTip(up14, 'cloak') + '></i>';
+        var copy = JSON.parse(host.firstChild.getAttribute('data-iw-copy')), shownCard = iwTipRender(iwTipFindItem({ id: up14.id }), copy);
+        ok('an upgraded cloak\'s card is named +4 and adds its stats', copy.name === up14.n + '+4' && shownCard.indexOf(esc(copy.name)) > 0 && /Attack\d+ \(\+48\)/.test(card(shownCard)) && /Frost Resist\d+ \(\+10\)/.test(card(shownCard)));
+        ok('a plain piece adds nothing', copyTip({ id: 'iron_chest', g: [] }, 'chest') === '');
+        ok('a plate shows on its piece', /\+9/.test(copyTip({ id: 'bloodstone_chest_plus_4', n: 'x', g: [], m: 'p9' }, 'chest')));
+        ok('imported extras left out of the totals say so', /totals leave out/.test(copyTip(hung.slots.cloak, 'cloak')));
+      } finally { state = heldT; }
       ok('goal is restored', IW_GEAR_GOAL === goal);
       ok('the live gem became a lab gem', worn.slots.chest.g[0] === 11);
       ok('known gear carries the standard tooltip', /data-iw-hover-item="bloodstone_helm_plus_4"/.test(tip('bloodstone_helm_plus_4', 'Bloodstone Helm+4')));

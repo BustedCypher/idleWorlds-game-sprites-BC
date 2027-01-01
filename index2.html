@@ -9,7 +9,7 @@
      this comment and the robots tag. Any path-keyed staging behaviour
      switches itself off under /index.html, so a straight copy is safe. -->
 <meta name="robots" content="noindex, nofollow">
-<title>IdleWorlds Toolkit v9.4.4</title>
+<title>IdleWorlds Toolkit v9.5</title>
 <meta name="description" content="Plan levels, gear, builds, work orders and raids for IdleWorlds. Free, fan-made, and filled in from your character.">
 <meta name="theme-color" content="#090C12">
 <link rel="icon" type="image/png" href="./assets/app/icon-192.png">
@@ -29,6 +29,17 @@
        CSV) and World Atlas (34 zones). All in assets/world.js + .css. Suite AH.
      - Fixed: a page switch scrolled the title under the top bar. Suite W no
        longer fails when a character is imported. -->
+<!-- v9.5 (1 January 2027; player feedback):
+     - Build Lab: "Best from gear I own" and "Only gear I own" use the bag in
+       player.json (iwPlayerLoadouts.owned), with the gems and cloak upgrades
+       each copy has. Enchants and plates each take a chosen tier. Suite AG.
+     - A combat level typed below the character's own limits any-skill and
+       profession gear too (iwPlansLowerLevel); real levels were a floor.
+     - Tooltips: +N metal gear and Warded Shields show the stats in their
+       effect text, not the bare columns. A Build Lab piece adds its gems,
+       enchant, plate or cloak upgrade (data-iw-copy). Suite AG.
+     - Start lists the steps for an SSF character's player.json, and says when
+       it is from another league than the public profile. -->
 <!-- v9.4.4 (31 December 2026; player report):
      - Tailoring armour from Tier 22 up has XP per task of its own, which grows
        with +1 to +4. The model dropped it, so item cards, gear scores, the Gear
@@ -10763,7 +10774,7 @@
 </style>
 
 <link data-iw-sheet="shared" rel="stylesheet" href="./assets/toolkit-ui.css?v=9.4.3">
-<link data-iw-sheet="shared" rel="stylesheet" href="./assets/world.css?v=9.0.7">
+<link data-iw-sheet="shared" rel="stylesheet" href="./assets/world.css?v=9.5.0">
 <script>
 /* ── Skin switch — pre-paint. ─────────────────────────────────────────
    <html data-skin="ashen"> selects the Ashen Iron native UI; absent means
@@ -10835,7 +10846,7 @@
     <div data-ui=brandname class="brandname">IdleWorlds <em>Toolkit</em></div>
     <div data-ui=brandsub class="brandsub">Fan-made companion</div>
   </div>
-  <span data-ui=ver-pill class="ver-pill">v9.4.4</span>
+  <span data-ui=ver-pill class="ver-pill">v9.5</span>
   <div data-ui=appbar-spacer class="appbar-spacer"></div>
   <button type="button" class="qs-open" onclick="iwQuickSearch()" aria-label="Search tools, bosses and items" aria-keyshortcuts="Control+K">🔍 <span>Search everything</span><kbd>Ctrl K</kbd></button>
   <!-- Back to the game, below 1060px only: the rail's own button carries it
@@ -11053,6 +11064,15 @@
         <li>The Gold and Salvage you hold</li>
       </ul>
       <p>Open <a href="https://idleworlds.com/api/player" target="_blank" rel="noopener">idleworlds.com/api/player</a> while signed in to the game, then save the page or copy all of it.</p>
+      <details data-pj-ssf><summary>Playing SSF? Load that character this way</summary>
+        <ol>
+          <li>On a computer, open <a href="https://idleworlds.com/ssf" target="_blank" rel="noopener">idleworlds.com/ssf</a>, press F12 and choose Network.</li>
+          <li>Type <b>api/player?</b> in the filter box and reload the page.</li>
+          <li>Right-click the result, choose Copy, then Copy response.</li>
+          <li>Come back here, choose Paste JSON and paste it.</li>
+        </ol>
+        <p>One character is kept at a time, so this replaces the loadouts of your other one. Builds you marked as favourites in the Build Lab stay.</p>
+      </details>
       <div class="imp-row">
         <button type="button" class="btn-primary" data-pj-action="pick">Choose player.json</button>
         <button type="button" class="hq-go" data-pj-action="toggle-paste" aria-expanded="false">Paste JSON</button>
@@ -13544,6 +13564,7 @@
           <a href="https://idleworlds.com/api/player" target="_blank" rel="noopener">idleworlds.com/api/player</a>.
           Save that page or copy all of it, then import or paste it below.
           This is the same import as Personal details on Start; once is enough.
+          Playing SSF? The steps for that character are on Start.
           It is read on this device only; nothing is uploaded.</p>
         <div data-ui=iwpj-row style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
           <button type="button" class="gut-btn" data-iwpj-action="pick">Import player.json</button>
@@ -22157,8 +22178,15 @@ function getNextGearUpgrade(combatLevel) {
 //   • without one    → the entered Combat level is the only level we
 //                      know, and Combat is itself a skill, so it is the
 //                      proxy floor.
+//   • a level typed BELOW the character's own Combat (v9.5) plans a
+//     lower character, so their real levels no longer count.
+function iwPlansLowerLevel(combatLevel){
+  const own = iwSkillLevel('combat');
+  return own != null && combatLevel > 0 && combatLevel < own;
+}
 function iwAnySkillEquipLevel(combatLevel){
   const clvl = Number(combatLevel) || 0;
+  if (iwPlansLowerLevel(clvl)) return clvl;
   let hi = null;
   try { hi = (typeof iwHighestSkillLevel === 'function') ? iwHighestSkillLevel() : null; } catch(e){}
   return (hi != null) ? Math.max(hi, clvl) : clvl;
@@ -24062,14 +24090,12 @@ function iwCanEquip(item, combatLevel){
     if(pr.type==='anyskill'){
       // Equipment gate remains BASE-level only. Do not substitute
       // iwHighestEffectiveSkillLevel() here without an explicit game rule.
-      var hi = iwHighestSkillLevel();
-      var eff = (hi!=null) ? Math.max(hi, clvl) : clvl;
-      return eff >= pr.level;
+      return iwAnySkillEquipLevel(clvl) >= pr.level;
     }
     if(pr.type==='profession'){
       // Profession equipment gates also remain on the permanent/base level.
       var lvl = iwSkillLevel(pr.skill);
-      if(lvl!=null) return lvl >= pr.level;   // real BASE profession level known
+      if(lvl!=null) return (iwPlansLowerLevel(clvl) ? Math.min(lvl, clvl) : lvl) >= pr.level;   // real BASE profession level known
       // Unknown specific skill (no import): only clear it if Combat ≥ N,
       // so we never recommend a profession item the player demonstrably
       // cannot reach by their one known level.
@@ -31060,9 +31086,15 @@ function iwExtraStatRows(item) {
   return rows;
 }
 
-/** iwTipRender(item) — the full card body. */
-function iwTipRender(item) {
+/** iwTipRender(item, copy) — the full card body. `copy` is one piece as a
+ *  build wears it: { name, rows: [[stat, total, added]], note }. */
+function iwTipRender(item, copy) {
   const esc = iwTipEsc;
+  // The columns of a +N metal piece or Warded Shield leave out its upgrade's
+  // share of the set bonus; the game's card and the effect text include it.
+  if (item.category === 'Equipment' && !item._iwDerivedPlanner && iwGearUpgradeLevelFromName(item.name))
+    item = Object.assign({}, item, iwUpgradeTextStats(item.description));
+  if (copy && copy.name) item = Object.assign({}, item, { name: copy.name });
   const cat = (typeof IDB_CATEGORIES !== 'undefined' && IDB_CATEGORIES[item.category]) ||
               { icon: '\uD83D\uDCE6', label: item.category };
 
@@ -31127,6 +31159,13 @@ function iwTipRender(item) {
       stats.join('') + '</div></div>'
     : '';
 
+  const copySec = copy
+    ? '<div data-ui=iw-tip-sec class="iw-tip-sec"><div data-ui=iw-tip-sec-title class="iw-tip-sec-title">In this build</div><div data-ui=iw-tip-stats class="iw-tip-stats">' +
+      copy.rows.map(r => '<div data-ui=iw-tip-stat class="iw-tip-stat"><span data-ui=k class="k">' + esc(r[0]) + '</span><span data-ui=v class="v green">' +
+        esc(r[1]) + ' (' + esc(r[2]) + ')</span></div>').join('') + '</div>' +
+      (copy.note ? '<div data-ui=iw-tip-acq-sub class="iw-tip-acq-sub">' + esc(copy.note) + '</div>' : '') + '</div>'
+    : '';
+
   const effectSec = item.description
     ? '<div data-ui=iw-tip-sec class="iw-tip-sec"><div data-ui=iw-tip-effect class="iw-tip-effect">' + esc(item.description) + '</div></div>'
     : '';
@@ -31157,7 +31196,7 @@ function iwTipRender(item) {
       '<div data-ui=iw-tip-badges class="iw-tip-badges">' + badges + '</div></div>' +
       tipArt +
     '</div>' +
-    '<div data-ui=iw-tip-body class="iw-tip-body">' + effectSec + statsSec + iwTipAcquisition(item) + '</div>' +
+    '<div data-ui=iw-tip-body class="iw-tip-body">' + effectSec + statsSec + copySec + iwTipAcquisition(item) + '</div>' +
     '<div data-ui=iw-tip-foot class="iw-tip-foot">' +
       openBtn + wikiLink + stale +
     '</div>';
@@ -31288,9 +31327,11 @@ function iwTipShow(anchor) {
   anchor.classList.remove('is-unresolved');
 
   const el  = iwTipEl();
-  const key = item.id + '|' + IDB_STATE.dataSource;
+  const worn = anchor.closest('[data-iw-copy]');   // a Build Lab piece: its gems, upgrade and enchant
+  const copy = worn ? worn.getAttribute('data-iw-copy') : '';
+  const key = item.id + '|' + IDB_STATE.dataSource + '|' + copy;
   if (IW_TIP.lastKey !== key) {
-    el.innerHTML = iwTipRender(item);
+    el.innerHTML = iwTipRender(item, copy ? JSON.parse(copy) : null);
     IW_TIP.lastKey = key;
     // Hydrate synchronously for deterministic first-open rendering. The
     // loader's MutationObserver remains as a safety net for later content.
@@ -32507,20 +32548,27 @@ function iwKeepCorrections(rows) {
   return out.concat([...ours.values()].filter(r => r.obtainable === false));
 }
 
+/** The stats an item's effect text states, as item fields. */
+function iwUpgradeTextStats(text) {
+  const STATS = { atk:/\bATK \+([\d.]+)/, def:/\bDEF \+([\d.]+)/, xpPerTask:/\bXP \+([\d.]+)\/task/,
+    dblGather:/\+([\d.]+)% 2x gather/i, itemFind:/\+([\d.]+)% item find/i, goldFind:/\+([\d.]+)% gold find/i };
+  const out = {};
+  for (const k in STATS) {
+    const m = STATS[k].exec(text);
+    if (m) out[k] = Number(m[1]);
+  }
+  return out;
+}
+
 /**
  * iwReadTailoringUpgradeText(items) — the feed's columns on Tailoring +N rows
  * hold base stats (DEF 28) while its effect text has the real ones (DEF +44,
  * +8% item find). Embedded rows get theirs from the model; feed rows from the text.
  */
 function iwReadTailoringUpgradeText(items) {
-  const STATS = { atk:/\bATK \+([\d.]+)/, def:/\bDEF \+([\d.]+)/, xpPerTask:/\bXP \+([\d.]+)\/task/,
-    dblGather:/\+([\d.]+)% 2x gather/i, itemFind:/\+([\d.]+)% item find/i, goldFind:/\+([\d.]+)% gold find/i };
   items.forEach(item => {
     if (!iwIsTailoringArmourRecord(item) || !iwGearUpgradeLevelFromName(item.name)) return;
-    for (const k in STATS) {
-      const m = STATS[k].exec(item.description);
-      if (m) item[k] = Number(m[1]);
-    }
+    Object.assign(item, iwUpgradeTextStats(item.description));
     const res = /Elemental Resists \+([\d.]+)/i.exec(item.description);
     if (res) item.extraStats = Object.assign({}, item.extraStats, { all_resists: Number(res[1]) });
   });
@@ -38205,7 +38253,7 @@ function syncCombatLevel(val) {
   function buildContext(root, player){
     var inv = Array.isArray(root.inventory) ? root.inventory
             : (Array.isArray(player.inventory) ? player.inventory : []);
-    var ctx = { invById:{}, invByKey:{}, variantById:{}, defByKey:{}, owned:0, bankIds:{}, bankKeys:{} };
+    var ctx = { invById:{}, invByKey:{}, variantById:{}, defByKey:{}, owned:0, gear:[], bankIds:{}, bankKeys:{} };
     // Banked copies still count as owned. bankEntries has been empty in every
     // payload seen so far, so only the obvious id/key fields are read.
     [root.bankEntries, player.bankEntries].forEach(function(list){
@@ -38228,7 +38276,7 @@ function syncCombatLevel(val) {
         if (!prev || (prev.variantId && !r.variantId)) ctx.invByKey[r.itemKey] = r;
       }
       if (r.item && r.item.key) ctx.defByKey[r.item.key] = r.item;
-      if (r.item && r.item.equipmentSlot) ctx.owned++;
+      if (r.item && r.item.equipmentSlot) { ctx.owned++; if (r.quantity !== 0) ctx.gear.push(r); }
     });
     (Array.isArray(player.itemVariants) ? player.itemVariants : []).forEach(function(v){
       if (v && v.id) ctx.variantById[v.id] = v;
@@ -38348,6 +38396,23 @@ function syncCombatLevel(val) {
     return { id:id, name:name, origin:origin, equipped:equipped, notes:notes };
   }
 
+  // Every piece of gear in the bag, one entry per different copy, cut down to
+  // what the Build Lab reads: a full bag must fit in localStorage.
+  var OWNED_FIELDS = ['key','name','socketState','socketEffectLine','socketState2','socketEffectLine2',
+    'cloakUpgradeTier','cloakUpgradeLine','cloakUpgradeLine2'];
+  function ownedGear(ctx){
+    var seen = {};
+    ctx.gear.forEach(function(r){
+      var slot = slotName(r.item.equipmentSlot);
+      var it = slot && resolveItem({ itemKey:r.itemKey || r.item.key, variantId:r.variantId || null }, slot, ctx).item;
+      if (!it) return;
+      var o = {};
+      OWNED_FIELDS.forEach(function(f){ if (it[f] != null) o[f] = it[f]; });
+      seen[JSON.stringify(o)] = o;
+    });
+    return Object.keys(seen).map(function(k){ return seen[k]; });
+  }
+
   function findLoadoutList(player, root){
     for (var i = 0; i < LOADOUT_FIELDS.length; i++) {
       var f = LOADOUT_FIELDS[i];
@@ -38463,6 +38528,7 @@ function syncCombatLevel(val) {
       gameLoadoutField: found.field,
       gameLoadoutCount: found.list.length,
       ownedEquipment: ctx.owned,
+      owned: ownedGear(ctx),
       profileSeed: profileSeed(player, root, loadouts[0].equipped)
     };
   }
@@ -38501,6 +38567,7 @@ function syncCombatLevel(val) {
                  renderedAt: parsed.renderedAt, importedAt: now,
                  gameLoadoutField: parsed.gameLoadoutField, canUseLoadouts: parsed.player.canUseLoadouts };
     s.profileSeed = parsed.profileSeed;
+    s.owned = parsed.owned;
     // Preselect the game's active loadout, else the one being worn.
     var act = fresh.filter(function(l){ return l.active; })[0] ||
               fresh.filter(function(l){ return l.wornMatch; })[0];
@@ -38774,6 +38841,8 @@ function syncCombatLevel(val) {
   window.iwParsePlayerJson = parsePlayerJson;
   window.iwPlayerLoadouts = {
     list: function(){ return clone(readStore().loadouts); },
+    /** { at, items } from the last player.json, or null: none yet, or one read before v9.5. */
+    owned: function(){ var s = readStore(); return Array.isArray(s.owned) ? { at:s.source && s.source.importedAt, items:s.owned } : null; },
     apply: function(id){ var r = applyLoadout(id); render(); return r; },
     importText: importText,
     /** Drops what player.json brought in; loadouts saved by hand stay. */
@@ -41189,7 +41258,7 @@ var ALCHEMY_BOARD_RATE = 2.0125; // 1.4 × 1.15 × 1.25
     return {
       // v2 carries `stock` (every salvageable material). A v1 summary, read
       // before salvaging was modelled, kept only `ores`.
-      v: 2, id: P.id || null, displayName: P.displayName || null, renderedAt: now,
+      v: 2, id: P.id || null, displayName: P.displayName || null, league: P.leagueType || null, renderedAt: now,
       housingTier: num(P.housingTier) != null ? num(P.housingTier) : num(P.housing && P.housing.tier),
       gold: num(P.gold), salvage: salvage, stock: stock, skills: skills,
       race: P.race || null, achievementPct: num(P.achievementXpBoostPercent),
@@ -42005,6 +42074,7 @@ var ALCHEMY_BOARD_RATE = 2.0125; // 1.4 × 1.15 × 1.25
       show(el, !!msg);
     });
   }
+  function leagueName(k) { return k === 'ssf' ? 'SSF' : k === 'standard' ? 'Standard' : k; }
   /** Start's line for the player.json held now: whose it is, what came in, how old. */
   function renderStart(note) {
     var pj = state.pj;
@@ -42014,7 +42084,9 @@ var ALCHEMY_BOARD_RATE = 2.0125; // 1.4 × 1.15 × 1.25
     if (days > 2) warn.push('It is ' + days + ' days old: import a fresh one for current levels and stock.');
     if (p && p.displayName && pj.displayName && p.displayName.toLowerCase() !== pj.displayName.toLowerCase())
       warn.push('Your public profile is for ' + p.displayName + ', a different character.');
-    pjStatus(warn.length ? 'warn' : 'ok', (pj.displayName || 'Player') + ': ' + pj.loadouts.length + ' loadout' + (pj.loadouts.length === 1 ? '' : 's') + ', ' +
+    else if (p && p.leagueType && pj.league && p.leagueType !== pj.league)
+      warn.push('Your public profile is your ' + leagueName(p.leagueType) + ' character. Choose ' + leagueName(pj.league) + ' beside your username and import it again to match.');
+    pjStatus(warn.length ? 'warn' : 'ok', (pj.displayName || 'Player') + (pj.league === 'ssf' ? ' (SSF)' : '') + ': ' + pj.loadouts.length + ' loadout' + (pj.loadouts.length === 1 ? '' : 's') + ', ' +
       big(pj.gold) + ' Gold and ' + big(pj.salvage) + ' Salvage, from ' + new Date(pj.renderedAt || Date.now()).toLocaleString() + '.' + (warn.length ? ' ' + warn.join(' ') : ''));
   }
   /** Data changed: replan now if the tab is open, else on the next visit. */
@@ -50497,8 +50569,8 @@ var ALCHEMY_BOARD_RATE = 2.0125; // 1.4 × 1.15 × 1.25
 </script>
 
 <!-- Quick search and the Build Lab (v8.2): last, so every engine global exists. -->
-<script src="./assets/toolkit-ui.js?v=9.4.7"></script>
-<script src="./assets/world.js?v=9.4.5"></script>
+<script src="./assets/toolkit-ui.js?v=9.5.0"></script>
+<script src="./assets/world.js?v=9.5.0"></script>
 
 <script>
 /* ════════════════════════════════════════════════════════════════════

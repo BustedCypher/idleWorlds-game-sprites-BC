@@ -96,8 +96,8 @@
 .imp-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 14px; }
 .imp-part { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--r-sm); }
 .imp-part h3 { display: flex; align-items: center; gap: 10px; margin: 0; font: 600 16px var(--display); color: var(--text); }
-.imp-part :is(p, ul) { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--text-2); }
-.imp-part ul { padding-left: 18px; color: var(--text); }
+.imp-part :is(p, ul, ol) { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--text-2); }
+.imp-part :is(ul, ol) { padding-left: 18px; color: var(--text); }
 .imp-part a { color: var(--accent); }
 #tab-home #iw-import-private .imp-tag { display: inline-block; }   /* still optional once a character is loaded */
 .imp-part > :is(#iw-import-status, .saved-state) { margin-top: 0; }

@@ -211,8 +211,15 @@ Rules it depends on:
   item's live stats hold beyond gear and gems (enchants, plates, cloak
   upgrades). It counts only when "Count my live enchants and plates" is on,
   and is never put in a share link.
+- **Gear I own** (v9.5): `ownedGear()` reads the bag that the player.json import
+  keeps (`iwPlayerLoadouts.owned()`, null for an import made before v9.5).
+  Pieces keep the gems they have; empty sockets stay empty. An owned cloak's
+  upgrade becomes `e.m`, so it always counts. Bank gear counts only when the
+  game lists it in `inventory`.
+- Slots and cards also carry `data-iw-copy` (`copyTip`): what this copy adds
+  (gems, enchant, plate, cloak upgrade), shown as "In this build" in the tooltip.
 - `build.auto` = `{of, lv, charms}` marks a build the lab chose (`goal:<goal>`
-  or `target`), the level and the charms (`charmMark()`) it was made for.
+  or `target`, with `own:` in front when made from owned gear), the level and the charms (`charmMark()`) it was made for.
   `refit()` rebuilds it whenever either differs. Any hand edit goes through `touched()`, which drops it, as does
   naming a favourite; links never carry it. A new edit path must call `touched()`,
   or a level change overwrites the player's gear.
@@ -528,6 +535,20 @@ each been paid for.
 
 ## Traps
 
+**+N metal gear and Warded Shields: the columns are not the card.** Their feed
+columns leave out the upgrade's share of the set bonus, which the effect text
+includes. The engine adds that share itself, so never "fix" the item data: it
+would count twice. Only `iwTipRender` reads the text (`iwUpgradeTextStats`).
+
+**A typed combat level below the character's own plans a lower character**
+(v9.5, `iwPlansLowerLevel`): any-skill and profession gear then stop at the
+typed level. At or above their own, real skill levels count as before.
+
+**SSF is another character on the same account.** The game client asks for it
+with the header `x-idleworlds-league: ssf` (read off the client, 2027-01-01), so
+opening `/api/player` most likely gives the Standard one. Start's steps copy
+the response from the game's own request. **Not tried on a real SSF account.**
+
 **A dropped field in `ITEM_DB` is invisible, not broken.** This is what v5.3.1
 fixed: `itemFind`, `goldFind`, `warfare`, `hp` and `extraStats` were present on
 the normalized records and silently dropped crossing into the view. Tooltips
@@ -734,7 +755,9 @@ re-push shows up on the next load.
 
 ## Repo contents
 
-- `index.html` — **the working file**, v9.4.4 (live since 2026-12-31).
+- `index.html` — **the working file**, v9.5 (live since 2027-01-01).
+  v9.5 adds best sets from owned gear, enchant and plate tiers, and tooltips that
+  show upgrades (suite AG).
   v9.4 adds every gear stat the wiki lists, and Gear Score (suite AJ).
   v9.3 counts the belt's Bonus Craft in every crafting tool (suite AI). v9.2 puts
   both imports side by side on Start (suite S). v9.1 adds Item Find odds to
