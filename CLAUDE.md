@@ -47,7 +47,7 @@ get it.
 
 Open `index.html` in a browser. There is nothing to install and nothing to
 build. Verify JS still parses after an edit — this is the cheapest real gate,
-and it compiles every inline block without executing any of it (44 blocks, all
+and it compiles every inline block without executing any of it (45 blocks, all
 passing as of 2027-01-02). Swap in `index2.html` to gate the staging copy:
 
 ```bash
@@ -551,8 +551,9 @@ Sidebar order (Curtis, 2026-12-31; pinned by
 Leveling Planner · **Skill Tools** (Construction Planner, Jewelry Calc, Housing
 Planner, Belt Planner, Runecrafting) · **Gear** (Gear Tool, Build Lab) · Work Orders · Raids ·
 Items. Settings sits in the top bar. The two in bold are dropdowns
-(`.skill-tools-nav`), drawn as boxes so they never read as tools. `switchTab`
-lights and opens whichever one holds the tab, so a new child needs no list.
+(`.skill-tools-nav`), drawn as boxes so they never read as tools. They start open
+(Curtis, 2027-01-02); only the viewer's click closes one, and `iwNavClosedV1` keeps that.
+`switchTab` lights whichever one holds the tab, so a new child needs no list.
 
 ## Non-negotiable rules
 
@@ -773,7 +774,8 @@ is compared with, and its tool inputs) ·
 `iwBuildLabV1` (v8.2: the Build Lab's two builds, saved builds and view options) ·
 `iwRunePlanV1` (v9.6: the Runecrafting route and typed numbers) ·
 `iwProgressV1` (v9.0: import snapshots and goals per character) · `iwWorldSeenV1`
-(v9.0: the last version whose "What's new" was opened).
+(v9.0: the last version whose "What's new" was opened) · `iwNavClosedV1` (the ids of the
+sidebar group menus the viewer collapsed).
 
 Two rules govern `IWStore`: **capture is generic** (every `<input>`/`<select>`
 carrying an id is snapshotted by id, so new controls persist automatically),
@@ -807,7 +809,8 @@ re-push shows up on the next load.
 
 ## Repo contents
 
-- `index.html` — **the working file**, v9.8 (public since 2027-01-02).
+- `index.html` — **the working file**, v9.8.1 (public since 2027-01-02).
+  v9.8.1 opens the sidebar groups by default and remembers the ones a viewer closes.
   v9.8 catches up with game patches .984 to .994: double potion XP, 2.5 × rune XP, belt sockets,
   turn-ins, and the game's own pictures (suites AA, AK, R and S).
   v9.7 makes Runecrafting a full 11th skill outside its tab: lists, buildings, scrolls and

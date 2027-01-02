@@ -44,3 +44,15 @@ test('a dropdown is marked by the tool it holds, not by a list of names', () => 
   assert.doesNotMatch(html,/const isSkillTool/);
   assert.doesNotMatch(html,/const isCommunityTool/);
 });
+
+test('rail groups start open, and only the viewer closes them', () => {
+  const rail=html.slice(html.indexOf('class="tab-bar"'),html.indexOf('class="botnav"'));
+  assert.equal((rail.match(/class="skill-tools-nav open"/g)||[]).length,2);
+  assert.equal((rail.match(/skill-tools-toggle"[^>]*aria-expanded="true"/g)||[]).length,2);
+  assert.equal((html.match(/class="skill-tools-nav open"/g)||[]).length,2);
+  assert.match(html,/setItem\('iwNavClosedV1'/);
+  assert.match(html,/getItem\('iwNavClosedV1'/);
+  assert.match(html,/'iwCollapseSkills', 'iwNavClosedV1'/);
+  const body=html.slice(html.indexOf('function switchTab(name)'),html.indexOf('// Update panes'));
+  assert.doesNotMatch(body,/iwSetNavGroupOpen/);
+});

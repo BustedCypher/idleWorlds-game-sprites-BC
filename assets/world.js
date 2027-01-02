@@ -444,6 +444,7 @@
       d.className = 'w-new';
       d.setAttribute('aria-label', 'What is new');
       d.innerHTML = '<div class="w-new-top" style="background-image:url(' + art(20) + ')"><small>Toolkit ' + VERSION + '</small><h2>The world edition</h2></div><ul>' +
+        '<li><b>New in 9.8.1.</b> Skill Tools and Gear now start open in the sidebar. Click a heading to close it, and it stays closed.</li>' +
         '<li><b>New in 9.8.</b> Up to date with the game patches of 2 January. Potions pay double XP and runes 2.5 times as much. Every belt has a socket, for a gem or a Skarn rune, and work order turn-ins count your best Helm Enchant and belt gem. Belts, Warded Shields, Aegis Cores and event items now have the game’s own pictures.</li>' +
         '<li><b>New in 9.7.</b> Runecrafting is a full skill everywhere: the Calculator, the Leveling Planner, Progress, your skill bonuses and village buildings. Its scrolls and gloves are in the item list, and the Raids tab explains Rekindle, its raid lend.</li>' +
         '<li><b>New in 9.6.</b> The Runecrafting planner, in Skill Tools: a route of runes with levels, Dust and time, what each rank buys, and a practice grid for carving.</li>' +

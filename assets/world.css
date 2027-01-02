@@ -38,7 +38,8 @@
 [data-skin] :is(.panel, .ash-frame)::before { opacity: .4; }
 
 [data-skin] .rail { gap: 2px; padding: 14px 10px 14px; border-color: rgb(var(--w-rgb) / .17); background: rgba(10,14,21,.66); backdrop-filter: blur(18px) saturate(1.2); box-shadow: inset 0 1px 0 rgba(255,255,255,.05); }
-@media (max-height: 860px) { [data-skin] .rail { max-height: calc(100vh - 96px); overflow-y: auto; } }
+/* Both groups open, the rail is about 1020px tall. inset 0: the frame must not overflow and force a scrollbar. */
+@media (max-height: 1200px) { [data-skin] .rail { max-height: calc(100vh - 96px); overflow-y: auto; } [data-skin] .rail::after { inset: 0; } }
 [data-skin] .rail-hr { height: 1px; margin: 10px 8px; background: linear-gradient(90deg, transparent, rgb(var(--w-rgb) / .35), transparent); }
 [data-skin] .rail-back { min-height: 38px; }
 [data-skin] .tab-btn { font-family: var(--ash-font-ui); font-size: 14.5px; font-weight: 600; letter-spacing: .01em; }
