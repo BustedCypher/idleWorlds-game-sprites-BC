@@ -306,7 +306,7 @@
     var top = score(slots);
     Object.keys(IW_CHARM_BELTS).forEach(function (id) {
       if (!rowOf(id)) return;
-      var next = Object.assign({}, slots, { belt: newEntry(rowOf(id), 'belt', 0) }), s = score(next);
+      var next = Object.assign({}, slots, { belt: newEntry(rowOf(id), 'belt', slots.belt && slots.belt.g[0]) }), s = score(next);
       if (s[0] > top[0] || (s[0] === top[0] && s[1] > top[1])) { slots = next; top = s; }
     });
     return slots;

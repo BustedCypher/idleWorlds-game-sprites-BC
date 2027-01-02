@@ -1,18 +1,17 @@
 /* ═══════════════════════════════════════════════════════════════════
-   RUNECRAFTING PLANNER (v9.6) — Skill Tools → Runecrafting
+   RUNECRAFTING PLANNER (v9.8) — Skill Tools → Runecrafting
    ───────────────────────────────────────────────────────────────────
    Explains the skill, plans a route of runes (levels, Dust, time, what each
    one should give), and has a practice grid for carving.
 
-   Sources, read 2027-01-01: /wiki/runecrafting, /wiki/runic-caches, the
+   Sources, read 2027-01-02: /wiki/runecrafting, /wiki/runic-caches, the
    patch notes, items.json and the game client's rune rules. Rank costs,
    squares, refusals and the weak / rich shares are the wiki's own tables.
 
-   MEASURED, not stated anywhere: XP per action,
-     (base + XP per task) x (1 + bonus%), base = skillXpForTier(tier of level).
-   It matched every gain of one public profile at levels 30 and 31. Not
-   confirmed: levels past 85, and whether +Runecrafting gear raises the base
-   (assumed not).
+   XP per action, (base + XP per task) x (1 + bonus%), with base 2.5 x
+   skillXpForTier(tier of level) since patch .992, is on the wiki. The sum
+   matched one public profile before that patch. Not confirmed: whether
+   +Runecrafting gear raises the base (assumed not).
 
    Everything else comes from the engine: the XP curve (xpForLevel), the
    shared "Your bonuses" (iwToolkitXpPercentFor), housing (effectiveDuration)
@@ -48,7 +47,7 @@
     var extra = Math.max(0, Math.floor((rank - 50) / 10));
     return { squares: 20 + extra, refusals: rank - 20 - extra };
   }
-  /* Share of weak, normal and rich squares for a rune begun at this level. */
+  /* Share of weak, normal and rich squares for a rune finished at this level (patch .990). */
   function mix(level, arcana) {
     var up = Math.min(BEST_LEVEL, Math.max(1, level)) - 1, weak = 60 - 0.8 * up, rich = 5 + 0.6 * up, normal = 100 - weak - rich;
     var add = Math.max(0, Math.min(75 - rich, arcana || 0)), fromWeak = Math.min(weak, add);
@@ -168,8 +167,9 @@
       }
     }
     var rows = route.map(function (r) {
-      var from = level, count = workActions(r.rank, o), est = estimate(r.type, r.rank, from, r.goal, o), dust = count * perDust;
+      var from = level, count = workActions(r.rank, o), dust = count * perDust;
       work(count);
+      var est = estimate(r.type, r.rank, level, r.goal, o);   // the level it is finished at
       var returned = worn[r.type] ? Math.floor(worn[r.type].dust * SALVAGE) : 0;
       back += returned;
       worn[r.type] = { dust: dust, xp: est.all.xpTask || 0 };
@@ -180,11 +180,10 @@
     end.reached = reached;
     return end;
   }
-  /* A cheap starter first, unless the level is already past it; then one
-     keeper per slot, XP per task first because it speeds up the rest. */
-  function suggest(level) {
-    var keepers = [{ type: 'skarn', goal: 'xpTask', rank: 40 }, { type: 'vael', goal: 'atk', rank: 40 }, { type: 'quill', goal: 'gather', rank: 40 }];
-    return level < 45 ? [{ type: 'vael', goal: 'xpTask', rank: 20 }].concat(keepers) : keepers;
+  /* One keeper per slot, XP per task first because it speeds up the rest. A
+     cheap starter rune no longer pays, now that the finishing level counts. */
+  function suggest() {
+    return [{ type: 'skarn', goal: 'xpTask', rank: 40 }, { type: 'vael', goal: 'atk', rank: 40 }, { type: 'quill', goal: 'gather', rank: 40 }];
   }
   /* Storage is not trusted: unknown types, banned stats and odd ranks go. */
   function cleanRoute(list) {
@@ -215,7 +214,7 @@
     ['craft', 'Bonus Craft %', 50, function () { return Math.min(50, iwBonusCraftPct('runecrafting') + iwGuildWorkshopPct()); }],
     ['resonance', 'Resonance %', 30, function () { return runeStat('Resonance'); }],
     ['arcana', 'Arcana %', 30, function () { return runeStat('Arcana'); }],
-    ['insight', 'Insight %', 10, function () { return runeStat('Echo'); }],   // item data still says Echo
+    ['insight', 'Insight %', 10, function () { return runeStat('Echo'); }],   // the key keeps the stat's old name
     ['focus', 'Focus %', 15, function () { return runeStat('Focus'); }],
     ['cacheTier', 'Runic Cache tier', 34, function () { return tierAt(iwProfileBaseSkillLevel('spellcrafting') || 1); }],
     ['itemFind', 'Item Find %', 9999, function () { return cs('itemFindPercent'); }],
@@ -273,12 +272,12 @@
     return '<ol class="rp-steps">' +
       '<li><b>Get Runic Dust and a Runestone.</b> Craft and open Runic Caches with Spellcrafting. A Tier ' + o.cacheTier + ' craft gives about ' + num(s.dust) +
         ' Dust and has a 1 in ' + num(1 / s.stones) + ' chance of a Runestone. You can also trade for both.</li>' +
-      '<li><b>Begin a rune.</b> It costs 1 Runestone. Your level at that moment decides its squares for good: at level ' + o.level + ', ' + one(m.rich) +
-        '% are rich (+25%) and ' + one(m.weak) + '% are weak (−25%). This stops improving at level ' + BEST_LEVEL + '.</li>' +
+      '<li><b>Begin a rune.</b> It costs 1 Runestone, which you get back if you abandon the rune before any work. After that, abandoning returns 20% of its Dust.</li>' +
       '<li><b>Work it.</b> An action takes ' + o.sec + ' seconds, uses 1 Dust and pays about ' + num(actionXp(o.level, o.flat, o.pct)) +
-        ' XP. You can finish at any rank from 20 to 100, and each rank costs more than the last.</li>' +
+        ' XP. You can finish at any rank from 20 to 100, and each rank costs more than the last. Your level when you finish decides its squares: at level ' + o.level + ', ' + one(m.rich) +
+        '% are rich (+25%) and ' + one(m.weak) + '% are weak (−25%). This stops improving at level ' + BEST_LEVEL + '.</li>' +
       '<li><b>Carve it.</b> You start on a random square of a hidden 12 by 12 grid and step to a neighbour. Each step shows a square, which you take or refuse. Higher ranks give more refusals and a few more squares. Keep room around your path: too many refusals can wall you in with squares unspent.</li>' +
-      '<li><b>Set it.</b> Upgrade the item to +4 first: an item with a rune can’t be upgraded, and the rune can’t come out. A new rune replaces the old one, which gives back 20% of its Dust.</li></ol>' +
+      '<li><b>Set it.</b> It needs a free gem socket: a socket holds a gem or a rune, never both, and emptying one destroys its gem. Every belt has a socket; most raid and boss weapons and shields have none. Upgrade the item to +4 first: an item with a rune can’t be upgraded, and the rune can’t come out. A new rune replaces the old one, which gives back 20% of its Dust.</li></ol>' +
       table(['Rune', 'Set in', 'Can give', 'Never gives'], Object.keys(TYPES).map(function (k) {
         var t = TYPES[k];
         return '<tr><th scope="row"><span class="rp-glyph" aria-hidden="true">' + t.glyph + '</span> ' + t.name + '</th><td>' + t.slot[0].toUpperCase() + t.slot.slice(1) + '</td><td>' +
@@ -325,7 +324,7 @@
         tile('Dust to get', num(need), num(p.dust) + ' used' + (p.back ? ', ' + num(p.back) + ' back' : '')) +
         tile('Runestones to get', short, 'one per rune') +
         tile('Time making caches', dur(crafts * s.seconds), num(crafts) + ' Tier ' + o.cacheTier + ' crafts, about ' + one(crafts * s.stones) + ' Runestones') + '</div>' : '') +
-      '<p class="rp-note"><b>Why rank 40?</b> It gives about 80% of a rank 100 rune for 22% of the work. The starter at rank 20 is there to gain levels, because a rune begun at a higher level has better squares. Days with the daily boost go 20% faster; the plan leaves that out.</p>';
+      '<p class="rp-note"><b>Why rank 40?</b> It gives about 80% of a rank 100 rune for 22% of the work. Days with the daily boost go 20% faster; the plan leaves that out.</p>';
   }
 
   function levels(o, p) {
@@ -335,7 +334,7 @@
     });
     if (!rows.length) return '<p class="rp-note">You are past every milestone. Levels no longer improve your runes.</p>';
     return table(['Level', 'Actions', 'Time working', 'Dust used', 'Rich squares', 'Reward'], rows) +
-      '<p class="rp-note">This follows your route, then keeps going with the same gear and runes. XP per action is measured from a real character at levels 30 and 31; the game does not publish it. Check yours on the game’s Work button.</p>';
+      '<p class="rp-note">This follows your route, then keeps going with the same gear and runes. Rich squares are for a rune finished at that level.</p>';
   }
 
   function picker(o, name) {
@@ -350,7 +349,7 @@
       var e = estimate(q.type, r, o.level, q.goal, o), b = budget(r), a = workActions(r, o), u = COMMON[q.goal].unit;
       return '<tr' + (r === 40 ? ' class="rp-best"' : '') + '><th scope="row">' + r + '</th><td>' + num(a * (1 - o.craft / 100)) + '</td><td>' + dur(a * o.sec) + '</td><td>' + b.squares + '</td><td>' + b.refusals + '</td><td>+' +
         one(e.mean) + u + '</td><td>+' + one(e.good) + u + '</td><td>' + Math.round(e.mean / top * 100) + '%</td></tr>';
-    })) + '<p class="rp-note">For a rune begun at level ' + o.level + '. “With luck” is what 1 rune in 10 beats or matches. The averages match the wiki’s: 600 simulated runes that refuse everything except the chosen stat and rare squares. Careful play that never gets walled in does a little better.</p>';
+    })) + '<p class="rp-note">For a rune finished at level ' + o.level + '. “With luck” is what 1 rune in 10 beats or matches. The averages match the wiki’s: 600 simulated runes that refuse everything except the chosen stat and rare squares. Careful play that never gets walled in does a little better.</p>';
   }
 
   function cellName(c) { return c.rare ? RARE[c.rare] : (c.mult < 1 ? 'Weak: ' : c.mult > 1 ? 'Rich: ' : '') + gives(c.stat, COMMON[c.stat].value * c.mult).replace(/\+[\d.,]+/, '+' + COMMON[c.stat].value * c.mult); }
@@ -380,7 +379,7 @@
   function render(focusKey) {
     var host = body(); if (!host || !state) return;
     var o = options(), at = document.activeElement;
-    if (!state.route) state.route = suggest(o.level);
+    if (!state.route) state.route = suggest();
     focusKey = focusKey || (at && host.contains(at) && at.getAttribute('data-rp-k'));
     var p = plan(state.route, o, 80);
     host.innerHTML = fold('guide', 'How Runecrafting works', guide(o)) + panel('You', you(o)) + panel('Your rune route', route(o, p)) +
@@ -421,7 +420,7 @@
     else if (act === 'auto') { carve(game, state.look.goal, Math.random, true); render('new'); }
     else if (act === 'new') { game = newGame(state.look.type, state.look.rank, options().level, options(), Math.random); pending = -1; render('cell-' + game.open[0]); }
     else if (act === 'add') { r.push({ type: 'vael', goal: 'atk', rank: 40 }); commit('row-' + (r.length - 1) + '-type'); }
-    else if (act === 'suggest') { state.route = suggest(options().level); commit('suggest'); }
+    else if (act === 'suggest') { state.route = suggest(); commit('suggest'); }
     else if (act === 'del') { r.splice(i, 1); commit(r.length ? 'row-' + Math.min(i, r.length - 1) + '-del' : 'add'); }
     else if (act === 'up') { r.splice(i - 1, 0, r.splice(i, 1)[0]); commit('row-' + (i - 1) + (i > 1 ? '-up' : '-type')); }
     else if (act === 'clear-you') { state.you = {}; commit('you-level'); }
@@ -446,8 +445,8 @@
   };
 
   /* ═══════════════════════════════════════════════════════════════════
-     SUITE AK — RUNECRAFTING. Pins the wiki's tables (read 2027-01-01), the
-     measured XP, the carving rules and the wiring.
+     SUITE AK — RUNECRAFTING. Pins the wiki's tables (read 2027-01-02), the
+     published XP, the carving rules and the wiring.
      ═══════════════════════════════════════════════════════════════════ */
   window.iwRunePlannerSelfCheck = function () {
     var fail = [], none = { arcana: 0, insight: 0, focus: 0 };
@@ -466,10 +465,9 @@
         ok('rank ' + c[0] + ' from level ' + c[1] + ' averages ' + got.toFixed(2) + ' ATK, wiki ' + c[3], Math.abs(got - c[3]) < 0.45);
       });
 
-      // 2. XP per action, as seen on a real character (level 30, +166 flat, +183%).
-      ok('measured XP per action', Math.abs(actionXp(30, 166, 183) - 560.34) < 0.01);
-      eq('43 actions pay what was seen', Math.floor(43 * actionXp(30, 166, 183)), 24094);
-      eq('base XP at level 1', actionXp(1, 0, 0), 4);
+      // 2. XP per action: the wiki's figures, and the patch note's example (level 50, 400 XP per task, x3).
+      eq('base XP at levels 50, 70 and 90', [50, 70, 90].map(function (l) { return actionXp(l, 0, 0); }), [160, 235, 325]);
+      eq('XP per task and boosts join it', actionXp(50, 400, 200), 1680);
 
       // 3. Carving rules.
       var rnd = seeded(3), stuck = 0, banned = 0, dupes = 0, unspent = 0;
@@ -490,6 +488,7 @@
       // 4. The route. Checked against one action at a time.
       var o = { level: 20, flat: 40, pct: 60, craft: 10, resonance: 20, arcana: 0, insight: 0, focus: 0, sec: 6 };
       var p = plan([{ type: 'vael', goal: 'atk', rank: 20 }], o), lv = 20, xp = 0;
+      eq('a rune takes the level it is finished at', p.rows[0].est, estimate('vael', 20, p.level, 'atk', o));
       eq('Resonance cuts the actions', p.actions, Math.ceil(8930 / 1.2));
       for (var a = 0; a < p.actions; a++) { xp += actionXp(lv, 40, 60); while (xp >= xpForLevel(lv)) { xp -= xpForLevel(lv); lv++; } }
       eq('level after one rune', p.level, lv);
@@ -516,8 +515,6 @@
       eq("Runecrafter's Gloves give +4", iwEquipmentSkillBonus('runecrafting', { equipped: { gloves: { name: "Runecrafter's Gloves" } } }), 4);
       eq('its level is a gear stat', iwParseGearStats({ name: 'x', desc: 'DEF +1, Runecrafting Level +4' }).levelRunecrafting, 4);
       eq('a Runecrafting scroll for every tier', iwEmbeddedItems().filter(function (r) { return /_xp_scroll_runecrafting$/.test(r.item_id); }).length, 34);
-      var live = iwKeepCorrections([{ item_id: 'runestone', name: 'Runestone', effects_raw: 'Runecrafting (coming soon): awakens a rune' }, { item_id: 'x', name: 'x', effects_raw: 'XP +2/task, +1% Echo (Runecrafting: coming soon)' }]);
-      eq('the feed’s old "coming soon" notes go', [live[0].effects_raw, live[1].effects_raw], ['Runecrafting: awakens a rune', 'XP +2/task, +1% Echo']);
       ok('no embedded item says "coming soon"', !iwEmbeddedItems().some(function (r) { return /coming soon|pending/i.test((r.effects_raw || '') + (r.acquisition_detail || '')); }));
 
       // 7. Wiring, and the tab draws without touching saved state.
@@ -526,8 +523,8 @@
       state = { you: { level: 1 }, route: null, look: { type: 'vael', goal: 'atk', rank: 50 }, shut: {} };
       game = newGame('vael', 50, 1, none, seeded(5)); pending = -1;
       render();
-      eq('a new player gets a starter and three keepers', state.route.map(function (r) { return r.rank; }), [20, 40, 40, 40]);
-      eq('the tab draws each rune', host.querySelectorAll('.rp-rune').length, 4);
+      eq('the suggested route is one keeper per slot', state.route.map(function (r) { return r.type + r.rank; }), ['skarn40', 'vael40', 'quill40']);
+      eq('the tab draws each rune', host.querySelectorAll('.rp-rune').length, 3);
       eq('the grid has 144 squares', host.querySelectorAll('.rp-cell').length, 144);
       eq('only squares next to the path can be picked', host.querySelectorAll('button.rp-cell').length, game.open.length);
       ok('controls carry no ids', !host.querySelector('[id]'));

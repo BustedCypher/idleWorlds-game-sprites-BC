@@ -185,7 +185,7 @@
         $('[data-cv-level-note="'+k+'"]').textContent = (state.levels[k] == null ? (context.source || 'Toolkit') : 'Manual')+' · Effective '+fmt(setup.levels[k]);
       });
       var bb=$('[data-cv-field="bonusBuild"]'); if (document.activeElement!==bb) bb.value=setup.bonusBuild;
-      $('[data-cv-build-note]').textContent=(state.bonusBuild==null ? 'Following the Calculator: gear plus belt Bonus Craft' : 'Manual. Clear to follow your profile')+'. Saves only the raw inputs moved out of Parts.';
+      $('[data-cv-build-note]').textContent=(state.bonusBuild==null ? 'Following the Calculator: gear plus belt Bonus Craft. The game counts the best Bonus Build gear you own, worn or not, so type that figure if it is higher' : 'Manual. Clear to follow your profile')+'. Saves only the raw inputs moved out of Parts.';
       var gy=$('[data-cv-field="gatherYield"]');if(document.activeElement!==gy)gy.value=setup.gatherYield==null?'':setup.gatherYield;
       $('[data-cv-source]').textContent = 'Current village: manual · Player values: '+(state.housing!=null || state.gatherYield!=null || SKILLS.some(function(k){return state.levels[k]!=null;}) ? 'manual / toolkit' : (context.source || 'toolkit'));
     }
