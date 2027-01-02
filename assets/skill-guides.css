@@ -1,0 +1,73 @@
+/* SKILL GUIDES (v9.9). data-iw-sheet="shared": live under both skins, so it
+   uses only token names both define. Tables, steps, tiles and buttons are the
+   Runecrafting planner's (rp-*), the card is the dashboard's (hq-card). */
+#tab-skill-guides, #tab-skill-guides * { box-sizing: border-box; }
+#tab-skill-guides [data-sg="body"], .sg-stack { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+/* Redrawn on every choice: without this each click replays the entrance fade. */
+#tab-skill-guides .panel { margin: 0; min-width: 0; animation: none; }
+#tab-skill-guides [data-sg-part] { scroll-margin-top: 130px; }
+#tab-skill-guides .panel-head:focus { outline: none; }
+#tab-skill-guides h4 { margin: 4px 0 0; font: 600 15px var(--display); color: var(--text); }
+#tab-skill-guides h4 small { margin-left: 6px; font: 500 12.5px var(--font); color: var(--text-2); }
+#tab-skill-guides :is(button, select, summary, .rp-scroll):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sg-ok { color: var(--positive); font-weight: 600; }
+
+.sg-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; }
+.sg-tiles button { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; padding: 14px 6px 11px; border: 1px solid var(--border-2); border-radius: 14px; background: var(--surface); color: var(--text); cursor: pointer; transition: border-color .16s, transform .16s; }
+.sg-tiles button:hover { border-color: var(--accent); transform: translateY(-2px); }
+.sg-tiles button[aria-pressed="true"] { border-color: var(--accent); background: linear-gradient(rgb(var(--accent-rgb) / .22), rgb(var(--accent-rgb) / .12)), var(--surface); }
+.sg-tiles .w-skill { width: 34px; height: 34px; }
+.sg-tiles b { font: 600 14px var(--font); }
+.sg-tiles small { font-size: 12px; text-align: center; color: var(--text-2); }
+
+.sg-top { display: grid; gap: 10px; }
+.sg-name { display: flex; align-items: center; gap: 14px; }
+.sg-name .w-skill { flex: none; width: 46px; height: 46px; }
+.sg-name h3 { display: block; margin: 0; font-size: 30px; line-height: 1.1; outline: none; }
+.sg-top p { max-width: 75ch; font-size: 15px; }
+.sg-go { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+
+.sg-nav { position: sticky; top: 64px; z-index: 5; display: flex; gap: 6px; overflow-x: auto; padding: 8px; border: 1px solid var(--border-2); border-radius: 12px; background: var(--surface); }
+[data-skin] .sg-nav { background: rgba(9,12,18,.94); }
+.sg-nav button { flex: none; min-height: 34px; padding: 5px 12px; border: 0; border-radius: 8px; background: none; color: var(--text-2); font: 600 13px var(--font); cursor: pointer; }
+.sg-nav button:hover { background: rgb(var(--accent-rgb) / .14); color: var(--text); }
+
+.sg-pairs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 12px 26px; margin: 0; }
+.sg-pairs dt { font-weight: 600; font-size: 14px; color: var(--text); }
+.sg-pairs dd { margin: 2px 0 0; font-size: 13.5px; line-height: 1.55; color: var(--text-2); }
+
+.sg-zone { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; padding: 16px; border-radius: 12px; background: center / cover; }
+.sg-zone label { display: flex; flex: 0 1 340px; flex-direction: column; gap: 4px; min-width: 0; }
+.sg-zone label span { font-size: 12px; font-weight: 600; color: #fff; }
+.sg-zone select { width: 100%; min-height: 38px; padding: 6px 26px 6px 9px; border: 1px solid var(--border-2); border-radius: 8px; background-color: var(--sunken); color: var(--text); font: 600 14px var(--font); text-overflow: ellipsis; }
+.sg-zone .rp-btn { background: var(--surface); }
+[data-skin] .sg-zone .rp-btn { background: rgba(9,12,18,.9); }
+
+.sg-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr)); gap: 4px 22px; margin: 0; padding: 0; list-style: none; }
+.sg-items li { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 5px 0; color: var(--text); }
+.sg-items li > .idb-item-art { width: 40px; height: 40px; }
+.sg-items small { display: block; font-size: 12.5px; line-height: 1.4; color: var(--text-2); }
+.sg-items em, .sg-finds em { font-style: normal; font-weight: 700; font-size: 14px; font-variant-numeric: tabular-nums; color: var(--text); }
+.sg-finds { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 14px; color: var(--text); }
+.sg-finds em { margin: 0 4px 0 8px; }
+.sg-finds small { font-size: 12.5px; color: var(--text-2); }
+
+.sg-wrap :is(td, th) { vertical-align: top; white-space: normal; }
+.sg-wrap thead th { white-space: nowrap; }
+.sg-wrap td:first-child { min-width: 200px; }
+.sg-wrap td:nth-child(2) { min-width: 190px; }
+.sg-gear td:nth-child(2) { min-width: 0; }
+.sg-gear td:nth-child(3), .sg-gear td:nth-child(5) { min-width: 210px; }
+.sg-gear td:nth-child(4) { min-width: 120px; }
+.sg-in { display: inline-block; margin-right: 10px; white-space: nowrap; }
+.sg-link { padding: 2px 0; border: 0; background: none; color: var(--text); font: 600 13.5px var(--font); text-align: left; cursor: pointer; }
+.sg-link:hover { color: var(--accent); text-decoration: underline; }
+[data-skin] .sg-foot { padding: 8px 12px; border-radius: 10px; background: rgba(9,12,18,.78); }
+
+@media (max-width: 700px) {
+  .sg-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .sg-tiles button { padding: 11px 4px 9px; }
+  .sg-tiles b { font-size: 12.5px; }
+  .sg-tiles small { font-size: 11.5px; }
+  .sg-zone label { order: -1; flex: 1 0 100%; }
+}

@@ -9,7 +9,7 @@
      this comment and the robots tag. Any path-keyed staging behaviour
      switches itself off under /index.html, so a straight copy is safe. -->
 <meta name="robots" content="noindex, nofollow">
-<title>IdleWorlds Toolkit v9.8</title>
+<title>IdleWorlds Toolkit v9.9</title>
 <meta name="description" content="Plan levels, gear, builds, work orders and raids for IdleWorlds. Free, fan-made, and filled in from your character.">
 <meta name="theme-color" content="#090C12">
 <link rel="icon" type="image/png" href="./assets/app/icon-192.png">
@@ -29,6 +29,17 @@
        CSV) and World Atlas (34 zones). All in assets/world.js + .css. Suite AH.
      - Fixed: a page switch scrolled the title under the top bar. Suite W no
        longer fails when a character is imported. -->
+<!-- v9.9 (2 January 2027): Skill Guides, a page for every skill.
+     - One tile per skill. Each guide has how it works, all 34 zones (what to
+       gather, every recipe with its cost and XP, drops and lucky finds), the
+       stats that count, XP bonuses, +level gear, buildings and small print.
+     - Lists come from the item data, getActions() and world.js
+       (window.iwWorldData), never typed in. Raid forging recipes, which the
+       Calculator lacks, are worked out there too.
+     - assets/skill-guides.js + .css. Suite AL. -->
+<!-- v9.8.1 (2 January 2027): Skill Tools and Gear start open in the sidebar. A
+     group the viewer closes stays closed (iwNavClosedV1), and the sidebar
+     scrolls on windows up to 1200px high. -->
 <!-- v9.8 (2 January 2027; game patches .984 to .994):
      - Potions pay double XP (.993) and work on a rune 2.5 times a standard
        action (.992). Both rates are now published on the game's wiki.
@@ -10834,7 +10845,8 @@
 
 <link data-iw-sheet="shared" rel="stylesheet" href="./assets/toolkit-ui.css?v=9.4.3">
 <link data-iw-sheet="shared" rel="stylesheet" href="./assets/rune-planner.css?v=9.8">
-<link data-iw-sheet="shared" rel="stylesheet" href="./assets/world.css?v=9.7">
+<link data-iw-sheet="shared" rel="stylesheet" href="./assets/skill-guides.css?v=9.9">
+<link data-iw-sheet="shared" rel="stylesheet" href="./assets/world.css?v=9.9">
 <script>
 /* ── Skin switch — pre-paint. ─────────────────────────────────────────
    <html data-skin="ashen"> selects the Ashen Iron native UI; absent means
@@ -10906,7 +10918,7 @@
     <div data-ui=brandname class="brandname">IdleWorlds <em>Toolkit</em></div>
     <div data-ui=brandsub class="brandsub">Fan-made companion</div>
   </div>
-  <span data-ui=ver-pill class="ver-pill">v9.8</span>
+  <span data-ui=ver-pill class="ver-pill">v9.9</span>
   <div data-ui=appbar-spacer class="appbar-spacer"></div>
   <button type="button" class="qs-open" onclick="iwQuickSearch()" aria-label="Search tools, bosses and items" aria-keyshortcuts="Control+K">🔍 <span>Search everything</span><kbd>Ctrl K</kbd></button>
   <!-- Back to the game, below 1060px only: the rail's own button carries it
@@ -10951,6 +10963,10 @@
       <span data-ui=tab-icon class="tab-icon" aria-hidden="true">🗺️</span>
       <span data-ui=tab-label class="tab-label">World Atlas</span>
     </button>
+    <button class="tab-btn" data-tab="skill-guides" role="tab" aria-selected="false" aria-controls="tab-skill-guides" onclick="switchTab(&#39;skill-guides&#39;)">
+      <span data-ui=tab-icon class="tab-icon" aria-hidden="true">📖</span>
+      <span data-ui=tab-label class="tab-label">Skill Guides</span>
+    </button>
     <button class="tab-btn" data-tab="calculator" role="tab" aria-selected="false" aria-controls="tab-calculator" onclick="switchTab(&#39;calculator&#39;)">
       <span data-ui=tab-icon class="tab-icon" aria-hidden="true">🧮</span>
       <span data-ui=tab-label class="tab-label">Calculator</span>
@@ -10960,8 +10976,8 @@
       <span data-ui=tab-label class="tab-label">Leveling Planner</span>
       <span data-ui=badge-planner class="tab-badge" id="badge-planner"></span>
     </button>
-    <div data-ui=skill-tools-nav class="skill-tools-nav" data-skill-nav="desktop">
-      <button type="button" class="tab-btn skill-tools-toggle" aria-expanded="false" aria-haspopup="true" aria-controls="skill-tools-desktop" aria-label="Skill Tools" onclick="toggleSkillTools(event)">
+    <div data-ui=skill-tools-nav class="skill-tools-nav open" data-skill-nav="desktop">
+      <button type="button" class="tab-btn skill-tools-toggle" aria-expanded="true" aria-haspopup="true" aria-controls="skill-tools-desktop" aria-label="Skill Tools" onclick="toggleSkillTools(event)">
         <span data-ui=tab-icon class="tab-icon" aria-hidden="true">🧰</span>
         <span data-ui=tab-label class="tab-label">Skill Tools</span>
         <span data-ui=skill-chevron class="skill-chevron" aria-hidden="true">▾</span>
@@ -10989,8 +11005,8 @@
         </button>
       </div>
     </div>
-    <div data-ui=skill-tools-nav class="skill-tools-nav" data-skill-nav="desktop">
-      <button type="button" class="tab-btn skill-tools-toggle" data-group="gear" aria-expanded="false" aria-haspopup="true" aria-controls="gear-tools-desktop" onclick="toggleSkillTools(event)">
+    <div data-ui=skill-tools-nav class="skill-tools-nav open" data-skill-nav="desktop">
+      <button type="button" class="tab-btn skill-tools-toggle" data-group="gear" aria-expanded="true" aria-haspopup="true" aria-controls="gear-tools-desktop" onclick="toggleSkillTools(event)">
         <span data-ui=tab-icon class="tab-icon" aria-hidden="true">🗡️</span>
         <span data-ui=tab-label class="tab-label">Gear</span>
         <span data-ui=skill-chevron class="skill-chevron" aria-hidden="true">▾</span>
@@ -11039,6 +11055,16 @@
         <span data-ui=ql-icon class="ql-icon">📖</span>Wiki</a>
     </div>
   </nav>
+  <script>
+  // Rail groups start open. Close the ones this viewer collapsed, before first paint.
+  try {
+    JSON.parse(localStorage.getItem('iwNavClosedV1') || '[]').forEach(function (id) {
+      var group = document.getElementById(id).parentNode;
+      group.classList.remove('open');
+      group.querySelector('.skill-tools-toggle').setAttribute('aria-expanded', 'false');
+    });
+  } catch (e) {}
+  </script>
 
   <div data-ui=wrap class="wrap">
 
@@ -13348,6 +13374,17 @@
     <div data-ui=bp-body data-bp="body"></div>
   </div>
 
+  <!-- SKILL GUIDES (v9.9). Rendered whole by assets/skill-guides.js into
+       [data-sg="body"]; no ids, on purpose. -->
+  <div data-ui=tab-skill-guides class="tab-pane" id="tab-skill-guides" role="tabpanel" aria-label="Skill Guides">
+    <div data-ui=pane-head class="pane-head">
+      <div data-ui=pane-eyebrow class="pane-eyebrow">Everything about every skill</div>
+      <h2 class="pane-title">Skill Guides</h2>
+      <p class="pane-sub">Choose a skill to see how it works, what each zone holds and what makes it faster.</p>
+    </div>
+    <div data-ui=sg-body data-sg="body"></div>
+  </div>
+
   <!-- SKILL TOOL — RUNECRAFTING (v9.6). Rendered whole by
        assets/rune-planner.js into [data-rp="body"]; no ids, on purpose. -->
   <div data-ui=tab-runecrafting class="tab-pane" id="tab-runecrafting" role="tabpanel" aria-label="Runecrafting">
@@ -14129,6 +14166,10 @@
         <button class="tab-btn skill-tool-child" data-tab="atlas" role="tab" aria-selected="false" aria-controls="tab-atlas" onclick="switchTab(&#39;atlas&#39;)">
           <span data-ui=tab-icon class="tab-icon" aria-hidden="true">🗺️</span>
           <span data-ui=tab-label class="tab-label">World Atlas</span>
+        </button>
+        <button class="tab-btn skill-tool-child" data-tab="skill-guides" role="tab" aria-selected="false" aria-controls="tab-skill-guides" onclick="switchTab(&#39;skill-guides&#39;)">
+          <span data-ui=tab-icon class="tab-icon" aria-hidden="true">📖</span>
+          <span data-ui=tab-label class="tab-label">Skill Guides</span>
         </button>
         <button class="tab-btn skill-tool-child" data-tab="construction-village" role="tab" aria-selected="false" aria-controls="tab-construction-village" onclick="switchTab(&#39;construction-village&#39;)">
           <span data-ui=tab-icon class="tab-icon" aria-hidden="true">🏘️</span>
@@ -33575,7 +33616,12 @@ function toggleSkillTools(event) {
     event.stopPropagation();
   }
   const group = event && event.currentTarget ? event.currentTarget.closest('.skill-tools-nav') : null;
-  if (group) iwSetNavGroupOpen(group, !group.classList.contains('open'));
+  if (!group) return;
+  iwSetNavGroupOpen(group, !group.classList.contains('open'));
+  if (group.dataset.skillNav === 'desktop') {
+    const closed = [...document.querySelectorAll('.rail .skill-tools-nav:not(.open) > .skill-tools-menu')].map(menu => menu.id);
+    try { localStorage.setItem('iwNavClosedV1', JSON.stringify(closed)); } catch (e) {}
+  }
 }
 window.toggleSkillTools = toggleSkillTools;
 
@@ -33598,12 +33644,11 @@ function switchTab(name) {
     btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
   });
 
-  // A dropdown is lit when it holds the open tool. The rail also opens it, so
-  // the tool stays in view; the phone popover closes so it never covers results.
+  // A dropdown is lit when it holds the open tool. A rail group the viewer
+  // collapsed stays collapsed; the phone popover closes so it never covers results.
   document.querySelectorAll('.skill-tools-nav').forEach(group => {
     const holds = !!group.querySelector('.skill-tool-child.active');
     group.querySelector('.skill-tools-toggle').classList.toggle('active', holds);
-    if (holds && group.dataset.skillNav === 'desktop') iwSetNavGroupOpen(group, true);
   });
   iwSetSkillToolsOpen(false, 'mobile');
 
@@ -33645,6 +33690,9 @@ function switchTab(name) {
   if (name === 'housing-planner' && typeof window.iwHousingPlannerEnter === 'function') {
     window.iwHousingPlannerEnter();
   }
+
+  // v9.9: Skill Guides.
+  if (name === 'skill-guides' && window.iwSkillGuidesEnter) window.iwSkillGuidesEnter();
 
   // v7.9: Belt Planner (Skill Tools).
   if (name === 'belt-planner' && typeof window.iwBeltPlannerEnter === 'function') {
@@ -34174,7 +34222,7 @@ function syncCombatLevel(val) {
         'iwVillageAddonsV1', 'iwConstructionVillageV1', 'iwHousingPlanV1', 'iwBeltPlanV1', 'iwBuildLabV1', 'iwProgressV1', 'iwWorldSeenV1',
         'iwShoppingOwned', 'iwShoppingGear',
         'iw_ui_mode_v1', 'iw_theme_v1', 'iw_skin_v1', 'iw_goalcards_v1',
-        'iw-settings-open-v1', 'iwCollapseSkills', 'iwVisitedTool',
+        'iw-settings-open-v1', 'iwCollapseSkills', 'iwNavClosedV1', 'iwVisitedTool',
         'iw_items_api_v1', 'iw_items_csv_v2', 'iw_items_csv_v1',
         'iw_items_v1', 'iw_items_v2', 'iw_items_v3', 'iw_items_v4'
       ];
@@ -45102,6 +45150,7 @@ var ALCHEMY_BOARD_RATE = 2.0125; // 1.4 × 1.15 × 1.25
   }
   window.iwRaidGuideEnter = function () { bind(); paint(); };
   window.IW_RAID_GUIDES = GUIDES;
+  window.IW_RAID_LENDS = LENDS;
   window.iwRaidGuide = { guides: GUIDES, lends: LENDS, kinds: KINDS, order: ORDER, gearResist: gearResist, enrageDps: enrageDps,
     slotsOf: slotsOf, gaps: gaps, castPlan: castPlan, tankSwapPlan: tankSwapPlan, lootFor: lootFor, actionsFor: actionsFor, render: render, focusRole: focusRole, showNode: showNode, answersFor: answersFor };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind); else bind();
@@ -50675,7 +50724,8 @@ var ALCHEMY_BOARD_RATE = 2.0125; // 1.4 × 1.15 × 1.25
         ['World (AH)',window.iwWorldSelfCheck],
         ['Bonus Craft (AI)',window.iwBonusCraftSelfCheck],
         ['Item stats (AJ)',window.iwItemStatsAuditSelfCheck],
-        ['Runecrafting (AK)',window.iwRunePlannerSelfCheck]
+        ['Runecrafting (AK)',window.iwRunePlannerSelfCheck],
+        ['Skill Guides (AL)',window.iwSkillGuidesSelfCheck]
       ];
       suites.forEach(function(pair){
         if(typeof pair[1]!=='function')return;
@@ -50790,9 +50840,10 @@ var ALCHEMY_BOARD_RATE = 2.0125; // 1.4 × 1.15 × 1.25
 </script>
 
 <!-- Quick search and the Build Lab (v8.2): last, so every engine global exists. -->
-<script src="./assets/toolkit-ui.js?v=9.8"></script>
+<script src="./assets/toolkit-ui.js?v=9.9"></script>
 <script src="./assets/rune-planner.js?v=9.8"></script>
-<script src="./assets/world.js?v=9.8"></script>
+<script src="./assets/world.js?v=9.9"></script>
+<script src="./assets/skill-guides.js?v=9.9"></script>
 
 <script>
 /* ════════════════════════════════════════════════════════════════════

@@ -1447,6 +1447,7 @@
       return { icon: $('.tab-icon', b).textContent.trim(), name: $('.tab-label', b).textContent.trim(), note: 'Tool', go: function () { switchTab(b.dataset.tab); } };
     }).concat(
       { icon: '⚙️', name: 'Settings', note: 'Tool', go: function () { switchTab('settings'); } },
+      window.iwSkillGuideList || [],
       window.iwWorldZones || [],
       { icon: '⬇️', name: 'Import my character', note: 'Start', go: function () { switchTab('home'); window.iwFocusImport(); } },
       window.iwRaidGuide.order.map(function (k) {

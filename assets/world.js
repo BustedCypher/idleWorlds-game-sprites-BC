@@ -37,7 +37,7 @@
     ['Thalassic Abyss', '110 178 222', 'bubble'], ['Ashspire Ruins', '218 152 118', 'ember'], ['Glacial Abyss', '115 186 224', 'snow'],
     ['Primordial Spire', '178 206 132', 'leaf']];
   var SCENES = { progress: 28, calculator: 6, planner: 25, 'gear-new': 5, 'build-lab': 29, 'work-order': 18, 'construction-village': 1,
-    jewelry: 30, 'housing-planner': 12, 'belt-planner': 15, runecrafting: 8, database: 7, settings: 14 };
+    jewelry: 30, 'housing-planner': 12, 'belt-planner': 15, runecrafting: 8, 'skill-guides': 3, database: 7, settings: 14 };
   var BOSSES = { ashmaw: 26, thessaly: 17, morwenna: 32, grimjaw: 22, skarth: 33, ashmaw_hard: 16, thessaly_hard: 31 };
   function art(z, small) { return './assets/scenes/' + (z < 10 ? '0' : '') + z + (small ? '-s' : '') + '.webp'; }
 
@@ -437,6 +437,9 @@
   }
   window.iwWorldZones = ZONES.map(function (z, i) { return z && { icon: '🗺️', name: z[0], note: 'Zone ' + i, go: function () { travel(i); } }; }).filter(Boolean);
 
+  /** For the Skill Guides (skill-guides.js). `zones()` is the Atlas's own index. */
+  window.iwWorldData = { names: ZONES.map(function (z) { return z && z[0]; }), zones: zones, verbs: VERBS, secondGem: SECOND_GEM, art: art, travel: travel, skillIcon: skillIcon, tierAt: tierAt };
+
   /* ══ WHAT'S NEW ══════════════════════════════════════════════════ */
   function whatsNew() {
     var d = $('.w-new') || document.body.appendChild(document.createElement('dialog'));
@@ -444,6 +447,7 @@
       d.className = 'w-new';
       d.setAttribute('aria-label', 'What is new');
       d.innerHTML = '<div class="w-new-top" style="background-image:url(' + art(20) + ')"><small>Toolkit ' + VERSION + '</small><h2>The world edition</h2></div><ul>' +
+        '<li><b>New in 9.9.</b> Skill Guides: a page for every skill. How it works, what each of the 34 zones holds and lets you craft, the stats that count, XP bonuses, gear and the small print.</li>' +
         '<li><b>New in 9.8.1.</b> Skill Tools and Gear now start open in the sidebar. Click a heading to close it, and it stays closed.</li>' +
         '<li><b>New in 9.8.</b> Up to date with the game patches of 2 January. Potions pay double XP and runes 2.5 times as much. Every belt has a socket, for a gem or a Skarn rune, and work order turn-ins count your best Helm Enchant and belt gem. Belts, Warded Shields, Aegis Cores and event items now have the game’s own pictures.</li>' +
         '<li><b>New in 9.7.</b> Runecrafting is a full skill everywhere: the Calculator, the Leveling Planner, Progress, your skill bonuses and village buildings. Its scrolls and gloves are in the item list, and the Raids tab explains Rekindle, its raid lend.</li>' +
