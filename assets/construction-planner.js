@@ -15,7 +15,7 @@
     5:'./assets/housing/citadel.png?v=20260906'
   };
   var STAT_NAMES = {atk:'ATK',def:'DEF',xp:'XP/task',goldFind:'Gold Find',itemFind:'Item Find',doubleGather:'2× Gather Chance'};
-  var SKILL_NAMES = {mining:'Mining',smithing:'Smithing',herbing:'Gathering',alchemy:'Alchemy',jewelcrafting:'Jewelcrafting',spellcrafting:'Spellcrafting',tailoring:'Tailoring',woodcutting:'Woodcutting',construction:'Construction'};
+  var SKILL_NAMES = {mining:'Mining',smithing:'Smithing',herbing:'Gathering',alchemy:'Alchemy',jewelcrafting:'Jewelcrafting',spellcrafting:'Spellcrafting',tailoring:'Tailoring',woodcutting:'Woodcutting',construction:'Construction',runecrafting:'Runecrafting'};
   function number(value, min, max, integer) {
     if (value == null || value === '' || typeof value === 'boolean' || typeof value === 'object') return null;
     var n = Number(value);
@@ -93,6 +93,7 @@
     function announce(message) { var e = $('[data-cv-message]'); if (e) e.textContent = message; }
     function building(t) { return o.adapter.building(t,setup.bonusBuild); }
     function label(k) { return STAT_NAMES[k] || SKILL_NAMES[k] || k; }
+    function skillText(b) { var s = b.buffs.skill; return s ? '+'+fmt(s.amount)+' '+esc(label(s.skill)) : 'No skill level'; }
     function stat(k,v,includeName) { return (v >= 0 ? '+' : '') + fmt(v) + (['goldFind','itemFind','doubleGather'].includes(k) ? '%' : '') + (includeName ? ' '+label(k) : ''); }
     function sprite(t) { return o.art('construction_building_tier_'+t,building(t).name,'🏛️'); }
     function item(row) { return o.item(row.name); }
@@ -199,7 +200,7 @@
         var stateLabel=!row.active?'Requires housing upgrade':!counted?'Already represented':row.state==='preview'?'Preview':row.state==='planned'?'Planned':'Installed';
         return '<article data-ui=cv-bonus-card class="cv-bonus-card cv-bonus-'+row.state+(row.active?'':' cv-bonus-inactive')+(counted?'':' cv-bonus-duplicate')+'">'+
           '<div data-ui=cv-bonus-card-head class="cv-bonus-card-head">'+sprite(row.tier)+'<div data-ui=cv-bonus-card-content><strong>'+esc(b.name)+'</strong><span data-ui=cv-bonus-card-text>Slot '+(row.slot+1)+' · '+esc(stateLabel)+'</span></div></div>'+
-          '<div data-ui=cv-bonus-card-lines class="cv-bonus-card-lines"><span data-ui=cv-bonus-card-lines-text><small>Primary</small>'+esc(stat(b.buffs.primary.stat,b.buffs.primary.value,true))+'</span><span data-ui=cv-bonus-card-lines-text><small>Secondary</small>'+b.buffs.secondary.map(function(v){return esc(stat(v.stat,v.value,true));}).join(' · ')+'</span><span data-ui=cv-bonus-card-lines-text><small>Skill</small>+'+fmt(b.buffs.skill.amount)+' '+esc(label(b.buffs.skill.skill))+'</span></div></article>';
+          '<div data-ui=cv-bonus-card-lines class="cv-bonus-card-lines"><span data-ui=cv-bonus-card-lines-text><small>Primary</small>'+esc(stat(b.buffs.primary.stat,b.buffs.primary.value,true))+'</span><span data-ui=cv-bonus-card-lines-text><small>Secondary</small>'+b.buffs.secondary.map(function(v){return esc(stat(v.stat,v.value,true));}).join(' · ')+'</span><span data-ui=cv-bonus-card-lines-text><small>Skill</small>'+skillText(b)+'</span></div></article>';
       }).join('')||'<p class="cv-small">Choose a building to preview its permanent bonuses.</p>';
       $('[data-cv-equipped-total]').innerHTML=factRows(engine.bonuses(lineup.activeTiers));
     }
@@ -228,10 +229,10 @@
     function renderCatalogue() {
       var choices=[];
       for(var t=1;t<=34;t++){
-        var b=building(t),values=[b.buffs.primary].concat(b.buffs.secondary), match=filter==='all'||values.some(function(v){return v.stat===filter;})||b.buffs.skill.skill===filter;
+        var b=building(t),values=[b.buffs.primary].concat(b.buffs.secondary), match=filter==='all'||values.some(function(v){return v.stat===filter;})||(b.buffs.skill&&b.buffs.skill.skill===filter);
         if(!match || (search && (b.name+' '+t+' tier '+t).toLowerCase().indexOf(search)<0) || (onlyEligible&&recipeGates(t).length))continue;
         var dup=duplicate(t,state.selectedSlot);
-        choices.push('<button type="button" class="cv-building-choice" data-cv-building="'+t+'" aria-pressed="'+(t===state.targetTier)+'"'+(dup?' disabled':'')+'>'+sprite(t)+'<strong>'+esc(b.name)+'</strong><span data-ui=render-catalogue-text>T'+t+' · +'+b.buffs.skill.amount+' '+esc(label(b.buffs.skill.skill))+'</span><small>'+esc(dup?'Already in village plan':recipeGates(t).length?'Levels needed':'Levels met')+'</small></button>');
+        choices.push('<button type="button" class="cv-building-choice" data-cv-building="'+t+'" aria-pressed="'+(t===state.targetTier)+'"'+(dup?' disabled':'')+'>'+sprite(t)+'<strong>'+esc(b.name)+'</strong><span data-ui=render-catalogue-text>T'+t+' · '+skillText(b)+'</span><small>'+esc(dup?'Already in village plan':recipeGates(t).length?'Levels needed':'Levels met')+'</small></button>');
       }
       $('[data-cv-catalogue]').innerHTML=choices.join('');$('[data-cv-result-count]').textContent=choices.length+' buildings shown';
     }
@@ -244,7 +245,7 @@
       $('[data-cv-selection-label]').textContent='Slot '+(state.selectedSlot+1)+' · '+(current?'Inspect / replace':'Choose a building');
       $('[data-cv-selection-status]').textContent=current===t?'Installed':state.planned[state.selectedSlot]===t?'Planned':'Preview';
       $('[data-cv-building-hero]').innerHTML='<div data-ui=cv-hero-art class="cv-hero-art">'+sprite(t)+'</div><div data-ui=render-building-content><span data-ui=cv-eyebrow class="cv-eyebrow">Village Add-on · Tier '+t+'</span><h3>'+esc(b.name)+'</h3><span data-ui=cv-small class="cv-small">Permanent passive benefits while installed</span></div>';
-      $('[data-cv-buffs]').innerHTML='<div data-ui=render-building-content><span data-ui=render-building-text>Primary</span><strong>'+esc(stat(b.buffs.primary.stat,b.buffs.primary.value,true))+'</strong></div><div data-ui=render-building-content><span data-ui=render-building-text>Secondary</span><strong>'+b.buffs.secondary.map(function(v){return esc(stat(v.stat,v.value,true));}).join(' · ')+'</strong></div><div data-ui=render-building-content><span data-ui=render-building-text>Skill level</span><strong>+'+b.buffs.skill.amount+' '+esc(label(b.buffs.skill.skill))+'</strong></div>';
+      $('[data-cv-buffs]').innerHTML='<div data-ui=render-building-content><span data-ui=render-building-text>Primary</span><strong>'+esc(stat(b.buffs.primary.stat,b.buffs.primary.value,true))+'</strong></div><div data-ui=render-building-content><span data-ui=render-building-text>Secondary</span><strong>'+b.buffs.secondary.map(function(v){return esc(stat(v.stat,v.value,true));}).join(' · ')+'</strong></div><div data-ui=render-building-content><span data-ui=render-building-text>Skill level</span><strong>'+skillText(b)+'</strong></div>';
       var gates=recipeGates(t),req=o.tierLevel(t);
       $('[data-cv-eligibility]').textContent=(gates.length?'○ ':'✓ ')+'Construction '+req+' · Woodcutting '+o.companionLevel(req)+(gates.length?' · '+gates.join('; '):' · Recipe levels met');
       $('[data-cv-bonus-compare]').innerHTML='<div data-ui=cv-eyebrow class="cv-eyebrow">Village totals · current → planned</div>'+(comparisonRows(currentBonuses,after)||'<p class="cv-small">No change to current bonuses.</p>');

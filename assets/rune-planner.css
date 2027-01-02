@@ -1,0 +1,80 @@
+/* RUNECRAFTING PLANNER (v9.6). data-iw-sheet="shared": live under both skins,
+   so it uses only token names both define. */
+#tab-runecrafting, #tab-runecrafting * { box-sizing: border-box; }
+#tab-runecrafting [data-rp="body"], .rp-stack { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+/* Redrawn on every change: without this each click replays the entrance fade. */
+#tab-runecrafting .panel { margin: 0; min-width: 0; animation: none; }
+#tab-runecrafting details.panel > .panel-body { animation: none; }
+.rp-fold > summary { cursor: pointer; list-style: none; }
+.rp-fold > summary::-webkit-details-marker { display: none; }
+.rp-fold > summary::before { content: '▸'; display: inline-block; width: 1em; margin-right: 6px; transition: rotate .15s; }
+.rp-fold[open] > summary::before { rotate: 90deg; }
+[data-skin="ashen"] .rp-fold > summary::before { display: none; }   /* Ashen panels draw their own */
+.rp-more > summary { cursor: pointer; padding: 4px 0; font-size: 13px; font-weight: 600; color: var(--text-2); }
+.rp-more[open] > summary { margin-bottom: 10px; }
+.rp-bar > .rp-picks { flex: 0 1 560px; }
+.rp-note { margin: 0; font-size: 13px; line-height: 1.55; color: var(--text-2); }
+.rp-note b { color: var(--text); }
+.rp-more .rp-note { margin-top: 10px; }
+.rp-steps { margin: 0; padding-left: 1.5em; display: grid; gap: 8px; font-size: 14px; line-height: 1.55; color: var(--text-2); }
+.rp-steps b { color: var(--text); }
+
+.rp-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.rp-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.rp-field > span { font-size: 12px; font-weight: 600; color: var(--text-2); }
+#tab-runecrafting input, #tab-runecrafting select { width: 100%; min-height: 38px; padding: 6px 9px; border: 1px solid var(--border-2); border-radius: 8px; background-color: var(--sunken); color: var(--text); font: 500 14px var(--font); }
+#tab-runecrafting select { padding-right: 26px; text-overflow: ellipsis; }
+#tab-runecrafting input::placeholder { color: var(--text-2); opacity: 1; }
+#tab-runecrafting :is(input, select, button, summary):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.rp-btn { min-height: 38px; padding: 6px 14px; border: 1px solid var(--border-2); border-radius: 8px; background: var(--surface); color: var(--text); font: 600 13.5px var(--font); cursor: pointer; }
+.rp-btn:hover:not(:disabled) { border-color: var(--accent); }
+.rp-btn.main { border-color: var(--accent); background: rgb(var(--accent-rgb) / .22); }
+.rp-btn:disabled { opacity: .45; cursor: default; }
+
+.rp-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.rp-picks { display: flex; flex-wrap: wrap; gap: 8px; }
+.rp-picks select { flex: 1 1 130px; max-width: 220px; }
+@media (min-width: 901px) { .rp-rune .rp-picks { display: grid; grid-template-columns: 1.15fr 1.05fr .85fr; } }
+.rp-glyph { display: inline-grid; place-items: center; width: 30px; height: 30px; border: 1px solid rgb(var(--accent-rgb) / .5); border-radius: 8px; background: rgb(var(--accent-rgb) / .12); color: var(--accent); font-size: 17px; line-height: 1; }
+
+.rp-route { list-style: none; margin: 0; padding: 0; }
+.rp-rune { display: grid; grid-template-columns: 30px minmax(360px, 2fr) minmax(120px, .8fr) minmax(150px, 1.1fr) auto; gap: 8px 14px; align-items: center; padding: 12px 0; border-top: 1px solid var(--border-2); }
+.rp-rune:first-child { border-top: 0; padding-top: 0; }
+.rp-give, .rp-cost { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 14px; color: var(--text); }
+.rp-rune small { font-size: 12px; line-height: 1.4; color: var(--text-2); }
+.rp-acts { display: flex; gap: 6px; }
+.rp-acts .rp-btn { min-width: 36px; min-height: 36px; padding: 4px 8px; }
+
+.rp-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.rp-tile { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--border-2); border-radius: 10px; background: var(--sunken); }
+.rp-tile span, .rp-tile small { font-size: 12px; line-height: 1.4; color: var(--text-2); }
+.rp-tile strong { font-size: 21px; line-height: 1.2; color: var(--text); }
+
+.rp-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.rp-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.rp-table :is(th, td) { padding: 7px 10px; border-bottom: 1px solid var(--border-2); text-align: left; white-space: nowrap; font-size: 13.5px; color: var(--text); }
+.rp-table thead th { font-size: 12px; font-weight: 600; color: var(--text-2); }
+.rp-best { background: rgb(var(--accent-rgb) / .12); }
+
+.rp-status { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 0; min-height: 1.5em; font-size: 14px; color: var(--text-2); }
+.rp-status strong { color: var(--text); }
+.rp-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 3px; width: 100%; max-width: 560px; }
+.rp-cell { display: grid; place-items: center; aspect-ratio: 1; min-width: 0; padding: 0; border: 1px solid var(--border-2); border-radius: 5px; background: var(--sunken); color: var(--text); font: 600 clamp(10px, 3vw, 17px)/1 var(--font); }
+.rp-cell.dark { opacity: .6; }
+.rp-cell.open { border: 2px solid var(--accent); background: rgb(var(--accent-rgb) / .16); cursor: pointer; }
+.rp-cell.open:hover { background: rgb(var(--accent-rgb) / .34); }
+.rp-cell.taken { border-color: var(--positive); background: rgb(var(--accent-rgb) / .3); }
+.rp-cell.refused { opacity: .35; filter: grayscale(1); }
+.rp-cell.rich { box-shadow: inset 0 -3px 0 var(--positive); }
+.rp-cell.weak { box-shadow: inset 0 -3px 0 var(--danger); }
+.rp-cell.now { outline: 2px solid var(--text); outline-offset: 1px; opacity: 1; }
+
+@media (max-width: 900px) {
+  .rp-rune { grid-template-columns: 30px minmax(0, 1fr) auto; }
+  .rp-rune .rp-give { grid-column: 2; grid-row: 1; }
+  .rp-rune .rp-acts { grid-column: 3; grid-row: 1; }
+  .rp-rune :is(.rp-picks, .rp-cost) { grid-column: 1 / -1; }
+  .rp-rune .rp-picks { display: grid; grid-template-columns: 1fr 1fr; }
+  .rp-rune .rp-picks select { max-width: none; }
+  .rp-rune .rp-picks select:first-child { grid-column: 1 / -1; }
+}

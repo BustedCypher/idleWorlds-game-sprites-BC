@@ -13,7 +13,8 @@
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
   var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
   var esc = iwTipEsc, root = document.documentElement;
-  var VERSION = '9.5.1', DAY = 864e5;
+  // index.html and the staging index2.html share this file, so the page says which version it is.
+  var VERSION = $('.ver-pill').textContent.trim().slice(1), DAY = 864e5;
   function calm() { return document.body.classList.contains('force-reduce-motion') || matchMedia('(prefers-reduced-motion: reduce)').matches; }
   var compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 2 });
   function short(n) { return compact.format(Math.round(n)); }
@@ -36,7 +37,7 @@
     ['Thalassic Abyss', '110 178 222', 'bubble'], ['Ashspire Ruins', '218 152 118', 'ember'], ['Glacial Abyss', '115 186 224', 'snow'],
     ['Primordial Spire', '178 206 132', 'leaf']];
   var SCENES = { progress: 28, calculator: 6, planner: 25, 'gear-new': 5, 'build-lab': 29, 'work-order': 18, 'construction-village': 1,
-    jewelry: 30, 'housing-planner': 12, 'belt-planner': 15, database: 7, settings: 14 };
+    jewelry: 30, 'housing-planner': 12, 'belt-planner': 15, runecrafting: 8, database: 7, settings: 14 };
   var BOSSES = { ashmaw: 26, thessaly: 17, morwenna: 32, grimjaw: 22, skarth: 33, ashmaw_hard: 16, thessaly_hard: 31 };
   function art(z, small) { return './assets/scenes/' + (z < 10 ? '0' : '') + z + (small ? '-s' : '') + '.webp'; }
 
@@ -443,6 +444,8 @@
       d.className = 'w-new';
       d.setAttribute('aria-label', 'What is new');
       d.innerHTML = '<div class="w-new-top" style="background-image:url(' + art(20) + ')"><small>Toolkit ' + VERSION + '</small><h2>The world edition</h2></div><ul>' +
+        '<li><b>New in 9.7.</b> Runecrafting is a full skill everywhere: the Calculator, the Leveling Planner, Progress, your skill bonuses and village buildings. Its scrolls and gloves are in the item list, and the Raids tab explains Rekindle, its raid lend.</li>' +
+        '<li><b>New in 9.6.</b> The Runecrafting planner, in Skill Tools: a route of runes with levels, Dust and time, what each rank buys, and a practice grid for carving.</li>' +
         '<li><b>New in 9.5.1.</b> Up to date with the game patches of 31 December and 1 January. Building Parts take 3 logs and no ore. Bought items no longer count for work orders. Your Guild Workshop counts on bars, cloth, rings and amulets. The new Skyrime and Thunderdeep gear is in.</li>' +
         '<li><b>New in 9.5.</b> Build Lab: find the best set from the gear you own (import your player.json), choose the tier of enchants and plates, and see a cloak\'s upgrade, gems and enchants in its tooltip. A combat level below your own now limits the gear it picks. Upgraded shields and metal gear show their full stats. Start has the steps for loading an SSF character.</li>' +
         '<li><b>New in 9.4.4.</b> Fixed: tailoring armour from Tier 22 up now shows its full XP per task, on its card, in its Gear Score, in the Gear Tool and in the Build Lab. Some best XP picks change with it.</li>' +
@@ -458,6 +461,8 @@
         '<li><b>World Atlas.</b> What you gather, who you fight and every rare drop with its odds, zone by zone.</li>' +
         '<li><b>Build Lab.</b> Build a loadout from nothing, with gems, enchants and potions. See its win chance in any zone, or set the stats you want and let it find the gear.</li>' +
         '<li><b>A Start page about you.</b> Closest tier unlocks, goals and latest gains.</li></ul><form method="dialog"><button class="bl-primary">Let\'s go</button></form>';
+      var news = $$('li', d), own = news.findIndex(function (li) { return li.firstChild.textContent === 'New in ' + VERSION + '.'; });
+      news.slice(0, Math.max(0, own)).forEach(function (li) { li.remove(); });
       d.addEventListener('click', function (e) { if (e.target === d) d.close(); });
     }
     d.showModal();
