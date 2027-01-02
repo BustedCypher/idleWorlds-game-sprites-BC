@@ -47,8 +47,8 @@ get it.
 
 Open `index.html` in a browser. There is nothing to install and nothing to
 build. Verify JS still parses after an edit — this is the cheapest real gate,
-and it compiles every inline block without executing any of it (41 blocks, all
-passing as of 2026-12-17). Swap in `index2.html` to gate the staging copy:
+and it compiles every inline block without executing any of it (44 blocks, all
+passing as of 2027-01-02). Swap in `index2.html` to gate the staging copy:
 
 ```bash
 node -e "const fs=require('fs'),vm=require('vm');const src=fs.readFileSync('index.html','utf8');let m,i=0,bad=0;const re=/<script([^>]*)>([\s\S]*?)<\/script>/gi;while((m=re.exec(src))){if(/type\s*=\s*[\"'](?!text\/javascript)/i.test(m[1]))continue;const line=src.slice(0,m.index).split('\n').length;i++;try{new vm.Script(m[2]);}catch(e){bad++;console.log('FAIL block at line '+line+': '+e.message);}}console.log(i+' blocks checked, '+bad+' failed');"
@@ -65,7 +65,7 @@ contains it — the rest of the page keeps working, so a broken block looks like
 
 ## Self-checks — use them
 
-Forty-six regression suites ship inside the file and are the safety net for
+Forty-seven regression suites ship inside the file and are the safety net for
 every change. Run them from **Settings → Developer → Run engine self-checks**,
 or from the console:
 
@@ -97,7 +97,30 @@ Suites: `iwAugust2026RegressionSelfCheck` (A) · `iwItemDataBridgeSelfCheck` (B)
 `iwNovember2026ItemsSelfCheck` (X) · `iwGuildHallXpSelfCheck` (Y) · `iwServerGatherBoostSelfCheck` (Z) · `iwSmithedSocketsSelfCheck` (AA) · `iwProfileXpBonusesSelfCheck` (AB) ·
 `iwGemDropChanceSelfCheck` (AC) · `iwBeltPlannerSelfCheck` (AD) · `iwDecember2026PatchSelfCheck` (AE) ·
 `iwDecember31PatchSelfCheck` (AF) · `iwBuildLabSelfCheck` (AG) · `iwWorldSelfCheck` (AH) ·
-`iwBonusCraftSelfCheck` (AI) · `iwItemStatsAuditSelfCheck` (AJ).
+`iwBonusCraftSelfCheck` (AI) · `iwItemStatsAuditSelfCheck` (AJ) · `iwRunePlannerSelfCheck` (AK).
+
+Suite AK covers the Runecrafting planner (v9.6; `assets/rune-planner.js` + `rune-planner.css`),
+read 2027-01-02 from `/wiki/runecrafting`, `/wiki/runic-caches` and the client. Rules it depends on:
+- **XP per action**: `(base + flat) × (1 + bonus%)`, base 2.5 × `skillXpForTier` of the level's
+  tier (patch .992, on the wiki). +Runecrafting gear raising the base is **unconfirmed**.
+- **Refusing:** only the last open square can't be refused, so a path can be walled in. The
+  wiki says every square can always be spent, but its own averages fit only this rule.
+  `wallsIn()` warns on the practice grid; `carve(…, careful)` never does it.
+- A rune's weak and rich shares follow the level it is **finished** at (.990), and stop at 76.
+- Blank boxes mean the imported character and "Your bonuses" (`FIELDS`); the daily boost is
+  left out. The route's later rune of a type replaces the earlier one (20% of its Dust back).
+- The rune stat "Echo" is now **Insight**, in the feed too; the key stays `runeEcho`.
+- **A socket holds a gem or a rune** (weapon, shield, belt). `iwItemSocketStatus()` marks a rune
+  (`rune: true`) from `runeLine`; `iwSocketCount()` leaves it out, so no gem is ever planned there.
+  Rune stats are shown and **not totalled**: the field names were read off the client and no real
+  import with a rune has been seen.
+- **An ordinary skill elsewhere** (v9.7): Calculator, Leveling Planner, Progress, total level,
+  worn +skill totals. The base XP lives only in `getActions('runecrafting')`; this file reads it
+  there. It follows the **base** level, so the Calculator shows no tiers and the Planner ignores
+  +Runecrafting gear. The time to get Dust is not counted there.
+- Village buildings: +1 at T28, +2 at T31 and T34. T29, T30, T32 and T33 give no skill level, so
+  `buildingSkillBonus()` and `buildingBuffs().skill` are **null** there. Suite H pins all 34.
+- Controls carry no ids. State: `iwRunePlanV1`. Bump both `?v=` after a change.
 
 Suite AJ covers the wiki stat audit (v9.4; search `SUITE AJ`). Rules it
 depends on:
@@ -126,7 +149,6 @@ depends on:
 - **Unconfirmed:** whether the live profile sends `poisonResist` or
   `rune…Percent`. The import cards use them when sent and add up the worn
   gear when not.
-- The rune stats are on items, but Runecrafting is not in the game yet.
 
 Suite AI covers Bonus Craft from the Artisan's Belt (v9.3; search `SUITE AI`).
 Read 2026-12-31 from the live profile API, the client bundle and
@@ -317,7 +339,7 @@ item's wiki page gives a chance for, read from items.json's
 Raw gems' prospecting part uses the wiki rule, 1 in (100 × tier)
 (`iwGemDropInfo`): the feed rounds it to one figure (Topaz "0.3%", true
 0.25%). The embed keeps `acquisition_detail` **only on rows that state a
-chance** (646 since 2026-12-31); a re-embed must keep doing that or
+chance** (649 since 2027-01-01); a re-embed must keep doing that or
 every multi-source item (Upgrade Orbs: 6 sources) loses all but one.
 
 Suite AB covers the profile `xpBonuses` import (search `SUITE AB`): all ten
@@ -330,6 +352,10 @@ and `#new-player-promo` stays manual. Skill Boost chips share the hidden
 comma-list `#skill-boost-skill`; `iwSkillBoostPct(group)` reads that set, so
 several skills can carry the boost at once. The suite restores its profile,
 controls, daily state and cache after checking them.
+
+**Belts have 1 socket** (patch .988, suite AA). player.json keeps the gem in `player.beltGems` and
+the rune in `player.beltRunes`, per belt type: every Enchanted Belt level is `enchanted`
+(`beltSocketKey()`). Not tried on a real file (suite R uses fixtures).
 
 Suite AA covers the 2026-11-10 items.json (search `SUITE AA — 2-SOCKET`):
 smithed chests and leggings declare 2 sockets (340 rows), so a full smithed
@@ -372,9 +398,15 @@ A re-embed is the feed's rows in its key order, minus `wiki_slug` and
 see suite AC), with empty fields stripped; that rule reproduced every
 unchanged row byte for byte. Its gear prices are post-10-29.156, so
 `craftPatchGearValue()` now stands aside and the feed's price is used.
+The 2027-01-01 re-embed (v9.7) also kept ours where the feed is blank
+(`iwKeepCorrections`' four fields) or out of date: the effect text of Camps,
+Outposts, retired caches, bound XP scrolls, Blank Vellum, Abyssal Snorkel and
+Pinnacle Cuisses' socket.
+Do the same next time, unless the feed has caught up. The 2027-01-02 one (v9.8) changed the
+effect text of 194 rows and nothing else. Never store the feed's `icon_*` fields.
 
 Suite V covers the Raids tab (search `RAID GUIDES  (v7.1`): one guide per
-boss plus Ashmaw Hard and Thessaly Hard, copied from `/wiki/raid-boss` (read 2026-12-16; lend
+boss plus Ashmaw Hard and Thessaly Hard, copied from `/wiki/raid-boss` (read 2026-12-16, Rekindle 2027-01-01; lend
 values are its level-70 figures and are never rescaled). Item stats and drop
 rates come from items.json, never the wiki. The suggested rosters are
 chosen by `tools/raid-sim` (v7.2): all 120 legal rosters simulated fight by
@@ -383,7 +415,8 @@ damage, raider HP, Attack damage, the resist curve, Rend's tick) swept. Each
 guide's `sim` holds its clean-kill rate and what 100% takes; re-run the
 simulator after a raid balance patch. The page (v7.3 glance view: stat tiles,
 role tiles, icon timeline, damage chart) shows each roster as the recommended
-one and must never mention the simulation; suite V fails if it does. Enrage starts are per boss (210/330/360
+one and must never mention the simulation; suite V fails if it does. Rekindle (v9.7) is not in
+`tools/raid-sim`, so it shows under the roster (`spareLendHtml`), never as a pick. Enrage starts are per boss (210/330/360
 s), from the game, not the wiki's 210 s for all.
 
 Suite S covers the Housing Planner (Skill Tools; search `HOUSING PLANNER  (v6.6`).
@@ -410,6 +443,8 @@ depends on:
   A Construction order is several parts (`qty`: 50), not one; a Part is 3 logs and no ore since 2027-01-01.
 - Work Order Gold Find is capped by the game:
   `player.maxWorkOrderGoldFindPercent`, 255 on 2026-10-22.
+- Turn-ins (.991, `bestTurnIn`) take the best running Helm Enchant on **any** owned helmet and try
+  the belts with their gem. Bank items are left out.
 - Housing prices are not in any feed. Only Citadel has a default (1B Gold +
   100M Salvage, player-supplied 2026-10-22). Absent is not zero, so an unpriced
   step stops the plan.
@@ -489,7 +524,7 @@ Line numbers drift — grep the anchor instead. Ordered as they appear:
 | Header comments | `IDLEWORLDS TOOLKIT —` | Version history **and an orientation guide to the load-bearing rules. Read it.** |
 | Main CSS | `<style>` (first) | ~228 KB. Eight themes: sapphire (default), dark, light, office, emerald, ruby, topaz, pink |
 | Body markup | `class="tab-bar"` | Tabs, panels, and a **duplicated bottom nav** (`class="botnav"`) |
-| Embedded item data | `id="iw-embedded-items"` | **4.3 MB on ONE line.** 8,051 records (items.json of 2026-12-16, patched since) |
+| Embedded item data | `id="iw-embedded-items"` | **4.4 MB on ONE line.** 8,089 records (items.json of 2027-01-02) |
 | Core engine | `const TIER_NAMES` → `function switchTab` | ~862 KB, the bulk of the logic |
 | Woodcutting & Construction data | `WOODCUTTING & CONSTRUCTION  (v5.4)` | Wood/building names, Parts XP, Assembly bill, add-on buffs — see `constructionPartsXpForLevel` / `buildingBuffs` |
 | Persistence | `IWStore — persistence` | Generic capture by element id |
@@ -497,6 +532,7 @@ Line numbers drift — grep the anchor instead. Ordered as they appear:
 | Village Add-ons | `VILLAGE ADD-ONS  (v5.4)` | Own IIFE, isolated from the gnModule doll/set-bonus system; feeds `iwSkillLevels()` |
 | Housing Planner | `HOUSING PLANNER  (v6.6` | Engine (`window.iwHousingPlan`), tab IIFE and suite S in one script, just before the regression suites |
 | Belt Planner | `BELT PLANNER  (v7.9` | Engine (`window.iwBeltPlan`), tab IIFE and suite AD in one script, right after the Housing Planner script |
+| Runecrafting | `assets/rune-planner.js` | v9.6: engine, tab and suite AK in one file, beside `toolkit-ui.js` and `world.js` |
 | Raid Guides | `RAID GUIDES  (v7.1` | Guide data (`window.IW_RAID_GUIDES`), renderer and suite V, right after the Housing Planner script; loot comes from `IW_RAID_DROP_SOURCES` |
 | Regression suites | `AUGUST 2026 REGRESSION` | Stages A–G plus later audit suites, including Stage H (Woodcutting & Construction) |
 
@@ -513,7 +549,7 @@ IIFE) → regression suites A–H.
 Sidebar order (Curtis, 2026-12-31; pinned by
 `tests/skill-tools-navigation.test.js`): Start · Progress · World Atlas · Calculator ·
 Leveling Planner · **Skill Tools** (Construction Planner, Jewelry Calc, Housing
-Planner, Belt Planner) · **Gear** (Gear Tool, Build Lab) · Work Orders · Raids ·
+Planner, Belt Planner, Runecrafting) · **Gear** (Gear Tool, Build Lab) · Work Orders · Raids ·
 Items. Settings sits in the top bar. The two in bold are dropdowns
 (`.skill-tools-nav`), drawn as boxes so they never read as tools. `switchTab`
 lights and opens whichever one holds the tab, so a new child needs no list.
@@ -643,7 +679,16 @@ chunk (same pixels, new hashes); that is expected, not a content change.
 **Items without art borrow a picture** (v9.4; `borrow_art` in
 `tools/build_icon_chunks.py`, following the game client's own fallback). The
 manifest's `borrowed` lists them, so "Items needing art" still shows them; real
-art in the atlas wins on the next rebuild. The rebuild needs exactly one
+art in the atlas wins on the next rebuild.
+
+**The game publishes its art** (since patch .984): items.json gives each item an `icon_url`, and
+`/art-manifest.json` lists every file with its sha1. `python tools/import_game_art.py` fetches the
+pictures we have nothing for (22 on 2027-01-02, for about 2,600 rows), checks each sha1 and writes
+`game_artwork_manifest.json` and `assets/item-expansions/game-art/`. Then rebuild the chunks. It skips
+a picture the game lends from an item we already have. 439 items have no picture in the game either.
+
+**A staging push must keep the old manifest file**: the rebuild deletes it, and the public
+`index.html` still asks for it until promotion. The rebuild needs exactly one
 `icon-manifest.*.json` in `assets/icons/v2`, and `index2.html` must be rebuilt in
 the same push, or it asks for a manifest that is gone.
 
@@ -653,7 +698,7 @@ what would make a future move to a real long-cache CDN safe. Atlas PNG and
 manifest must always be replaced together.
 
 **The Daily XP Boost has no computed rotation.** As of 2026-09 the game draws
-**3 of the 10 skills at random each day** (no repeat from either of the previous
+**3 skills at random each day** (of 10; of 11 since Runecrafting joined on 2027-01-01) (no repeat from either of the previous
 2 days). There is no rotation, no anchor date and nothing to compute — v5.5
 deleted `DAILY_BONUS_CONFIG.rotation` and `referenceDateUTC`, and reintroducing
 either is a regression, not a fallback. Since v7.7, a fresh profile import's
@@ -665,7 +710,7 @@ does not refresh it. The wiki still supplies the live fallback.
 `serverDayString()` owns the noon-ET boundary and expires the one-day cache.
 When there is no live and no same-day cached answer,
 `getActiveDailyBonus()` returns an **empty** skill set flagged `isUnknown` and
-the panel says "unavailable" — it must never guess. A wrong 3-of-10 guess
+the panel says "unavailable" — it must never guess. A wrong guess
 applies +20% to skills that have no boost and withholds it from ones that do,
 and every XP-per-hour and time-to-level figure on the page silently inherits
 that while still looking plausible.
@@ -726,6 +771,7 @@ player.json summary) ·
 `iwBeltPlanV1` (v7.9: the Belt Planner's two working belts, the saved belt each
 is compared with, and its tool inputs) ·
 `iwBuildLabV1` (v8.2: the Build Lab's two builds, saved builds and view options) ·
+`iwRunePlanV1` (v9.6: the Runecrafting route and typed numbers) ·
 `iwProgressV1` (v9.0: import snapshots and goals per character) · `iwWorldSeenV1`
 (v9.0: the last version whose "What's new" was opened).
 
@@ -761,7 +807,12 @@ re-push shows up on the next load.
 
 ## Repo contents
 
-- `index.html` — **the working file**, v9.5.1 (v9.5 is live, since 2027-01-01).
+- `index.html` — **the working file**, v9.8 (public since 2027-01-02).
+  v9.8 catches up with game patches .984 to .994: double potion XP, 2.5 × rune XP, belt sockets,
+  turn-ins, and the game's own pictures (suites AA, AK, R and S).
+  v9.7 makes Runecrafting a full 11th skill outside its tab: lists, buildings, scrolls and
+  gloves, Rekindle in the Raids tab, and a new item embed (suites A, H, V, AA and AK).
+  v9.6 adds the Runecrafting planner (suite AK).
   v9.5.1 catches up with game patches .971 to .977: Parts of 3 logs, the Guild
   Workshop, new top-zone drops (suites AF, AI, H and S).
   v9.5 adds best sets from owned gear, enchant and plate tiers, and tooltips that

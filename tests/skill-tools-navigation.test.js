@@ -21,6 +21,7 @@ test('desktop and mobile expose a Skill Tools group', () => {
     assert.match(group,/data-tab="jewelry"/);
     assert.match(group,/data-tab="housing-planner"/);
     assert.match(group,/data-tab="belt-planner"/);
+    assert.match(group,/data-tab="runecrafting"/);
     assert.doesNotMatch(group,/data-tab="work-order"/);
   }
 });
@@ -33,7 +34,7 @@ test('the rail follows the agreed order, with Gear as a dropdown', () => {
   const rail=html.slice(html.indexOf('class="tab-bar"'),html.indexOf('class="botnav"'));
   const order=[...rail.matchAll(/data-tab="([^"]+)" role="tab"|id="((?:skill|gear)-tools-desktop)"/g)].map(m=>m[1]||m[2]);
   assert.deepEqual(order,['home','progress','atlas','calculator','planner',
-    'skill-tools-desktop','construction-village','jewelry','housing-planner','belt-planner',
+    'skill-tools-desktop','construction-village','jewelry','housing-planner','belt-planner','runecrafting',
     'gear-tools-desktop','gear-new','build-lab','work-order','raids','database']);
   assert.match(rail,/>Leveling Planner</);
 });

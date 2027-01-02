@@ -46,12 +46,13 @@ def write_chunk(out:Path,family:str,name:str,source:Image.Image,records:list[dic
     return f'{family}:{name}',dict(path=filename,width=image.width,height=image.height,columns=cols,rows=rows,cell_count=len(records),sha256_png=digest)
 
 # Items with no art of their own borrow a picture we have, by the game client's rule: gear takes
-# the plain piece of its slot and tier (or the next tier down), a Runic Cache its Lesser Arcane
-# Cache. Ours, not the game's: bound caches, belts past Lv. 50, all but two cloaks, and Warded
-# Shields (in game their picture shows the first rolled stat; we do not have those six).
+# the plain piece of its slot and tier (or the next tier down), two December raid sets the
+# October set of the same element, a Runic Cache its Lesser Arcane
+# Cache. Ours, not the game's: bound caches, belts past Lv. 50 and all but two cloaks.
 BORROW_SLOT={'Weapon slot':'sword','Shield slot':'shield','Ring slot':'ring','Amulet slot':'amulet','Trinket slot':'relic',
     'Helmet slot':'helm','Chest slot':'chest','Gloves slot':'gloves','Legs slot':'leggings','Boots slot':'boots'}
-BORROW_ITEM={'runic_dust':'phoenix_ash','blank_vellum':'copper_xp_scroll_combat','runestone':'ashen_rune','rune_ink':'mawkraken_ink','rune_glyph':'reaper_sigil'}
+BORROW_SET={'infernoforged':'cinderforged','tempestforged':'stormforged'}
+BORROW_ITEM={'hollow_scroll_runecrafting':'hollow_scroll','runic_dust':'phoenix_ash','blank_vellum':'copper_xp_scroll_combat','runestone':'ashen_rune','rune_ink':'mawkraken_ink','rune_glyph':'reaper_sigil'}
 def borrow_art(items:list[dict],runtime:dict):
     aliases=runtime['gear']['aliases']; icons=runtime['items']['icons']; gear=set(); lent=set()
     names={str(i['item_id']):str(i['name']) for i in items}
@@ -69,6 +70,7 @@ def borrow_art(items:list[dict],runtime:dict):
         key=normalise_name(split_upgrade(str(item['name']))[0]); slot=item.get('subcategory'); tier=int(item.get('tier') or 1)
         if key in runtime['gear']['icons'] or key in aliases: continue
         if slot=='Cloak slot': sources=[f'cloak_tier_{tier}_itemFindPercent_xpTaskBonus']
+        elif item_id.split('_')[0] in BORROW_SET: sources=[BORROW_SET[item_id.split('_')[0]]+'_'+item_id.split('_',1)[1]]
         elif item_id.startswith('enchanted_belt_lv_'): sources=['enchanted_belt_lv_50']
         else: sources=[f'{metals[t]}_{BORROW_SLOT[slot]}' for t in range(tier,0,-1) if slot in BORROW_SLOT and t in metals]
         found=next(filter(None,map(art,sources)),None)
@@ -127,7 +129,7 @@ def build_icon_chunks(repo_root:Path)->Path:
             for r in records:
                 r['chunk']=ck; runtime['items']['cells'][r['cell_key']]=[ck,r['x'],r['y']]; audit['item_cells'].append(r)
     for r in index: runtime['items']['icons'][r['item_id']]=cell_keys[int(r['index'])]
-    for manifest_name in ['raid_artwork_manifest.json', 'raidforged_artwork_manifest.json']:
+    for manifest_name in ['raid_artwork_manifest.json', 'raidforged_artwork_manifest.json', 'game_artwork_manifest.json']:
         raid_manifest = root/manifest_name
         if not raid_manifest.exists():
             continue
@@ -144,9 +146,11 @@ def build_icon_chunks(repo_root:Path)->Path:
             if entry['category']=='Equipment':
                 record['normalised_name'] = normalise_name(entry['name'])
                 runtime['gear']['icons'][record['normalised_name']] = [ck,entry['x'],entry['y']]
+                aliases.update({normalise_name(user): record['normalised_name'] for user in entry.get('used_by', [])[1:]})
                 audit['gear_records'].append(record)
             else:
                 key = 'item.'+entry['item_id']
+                runtime['items']['icons'].update(dict.fromkeys(entry.get('used_by', []), key))
                 record['cell_key'] = key
                 runtime['items']['icons'][entry['item_id']] = key
                 runtime['items']['cells'][key] = [ck,entry['x'],entry['y']]
